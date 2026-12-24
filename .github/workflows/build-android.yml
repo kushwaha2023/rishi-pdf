@@ -50,6 +50,13 @@ jobs:
       - name: Init android project
         run: cargo tauri android init --ci
 
+      - name: Apply launcher icons
+        run: |
+          RES=src-tauri/gen/android/app/src/main/res
+          for d in android-icons/mipmap-*; do n=$(basename "$d"); mkdir -p "$RES/$n"; cp -f "$d"/* "$RES/$n"/; done
+          mkdir -p "$RES/values"; cp -f android-icons/values/ic_launcher_background.xml "$RES/values"/
+          find "$RES" -name "ic_launcher*" | sort | head -30
+
       - name: Build APK
         run: cargo tauri android build --apk --target aarch64
 
