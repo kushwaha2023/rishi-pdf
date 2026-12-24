@@ -1,4 +1,4 @@
-package in.rishi.pdf
+package `in`.rishi.pdf
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -49,8 +49,8 @@ object PrintHelper {
 
         val attrs = PrintAttributes.Builder()
             .setMediaSize(
-                if (wPt > hPt) PrintAttributes.MediaSize.ISO_A4.landscape
-                else PrintAttributes.MediaSize.ISO_A4.portrait
+                if (wPt > hPt) PrintAttributes.MediaSize.ISO_A4.asLandscape()
+                else PrintAttributes.MediaSize.ISO_A4.asPortrait()
             )
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
