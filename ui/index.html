@@ -333,7 +333,7 @@
   let baseScale = 1;
   let annots = [];
   let bookmarks = [];
-  let state = { page: 1, theme: 'normal', rotate: 0, spread: false, fit: true };
+  let state = { page: 1, theme: 'normal', rotate: 0, spread: true, fit: true };
   let opt = { hl: true, tools: true, pen: true, book: true };
   let pageEls = [];
   let pageText = {};        // page -> array of {str,x,y,w,h} in fractions
@@ -926,6 +926,7 @@
     svg.setAttribute('width', w);
     svg.setAttribute('height', h);
     svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    svg.style.height = h + 'px';
 
     const defs = document.createElementNS(NS, 'defs');
     const mkGrad = (id, stops) => {
@@ -1172,10 +1173,19 @@
       });
     }
     if (spineEl) {
-      const firstPage = stageEl.querySelector('.bkpage');
-      const h = firstPage ? firstPage.clientHeight : Math.min(maxH, 600);
-      spineEl.style.height = h + 'px';
-      spineEl.appendChild(buildCoil(h));
+      const paintCoil = () => {
+        const firstPage = stageEl.querySelector('.bkpage');
+        let h = firstPage ? firstPage.clientHeight : 0;
+        if (!h) h = stageEl.clientHeight || Math.min(maxH, 600);
+        if (!h) h = Math.min(maxH, 600);
+        spineEl.style.height = h + 'px';
+        const old = spineEl.querySelector('.coil');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        spineEl.appendChild(buildCoil(h));
+      };
+      paintCoil();
+      requestAnimationFrame(() => requestAnimationFrame(paintCoil));
+      setTimeout(paintCoil, 120);
     }
     document.getElementById('bkpage').textContent = 'Page ' + curPage + (state.spread ? '-' + Math.min(curPage + 1, pdf.numPages) : '') + ' / ' + pdf.numPages;
     state.page = curPage;
