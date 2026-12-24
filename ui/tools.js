@@ -67,15 +67,16 @@
     { id: 'fromimg', t: 'Image to PDF', s: 'Photo se PDF' },
     { id: 'pages', t: 'Pages', s: 'Hatao / ghumao' },
     { id: 'sign', t: 'Sign', s: 'Signature' },
-    { id: 'lock', t: 'Lock', s: 'Password' },
-    { id: 'print', t: 'Print', s: 'Printer' }
+    { id: 'lock', t: 'Lock', s: 'Jald aa raha hai', soon: true },
+    { id: 'print', t: 'Print', s: 'Share se print', soon: true }
   ];
 
   function grid(box) {
     var g = h('div', 'tsgrid');
     TOOLS.forEach(function (it) {
-      var tile = h('button', 'tstile');
+      var tile = h('button', 'tstile' + (it.soon ? ' soon' : ''));
       tile.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[it.id] + '</svg>';
+      if (it.soon) tile.appendChild(h('i', 'soonbadge', 'jald'));
       tile.appendChild(h('b', '', it.t));
       tile.appendChild(h('span', '', it.s));
       tile.onclick = function () { pick(it.id); };
