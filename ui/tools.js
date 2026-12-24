@@ -67,7 +67,7 @@
     { id: 'fromimg', t: 'Image to PDF', s: 'Photo se PDF' },
     { id: 'pages', t: 'Pages', s: 'Hatao / ghumao' },
     { id: 'sign', t: 'Sign', s: 'Signature' },
-    { id: 'lock', t: 'Lock', s: 'Jald aa raha hai', soon: true },
+    { id: 'lock', t: 'Lock', s: 'Password' },
     { id: 'print', t: 'Print', s: 'Jald aa raha hai', soon: true }
   ];
 
@@ -93,7 +93,7 @@
     if (id === 'fromimg') return push('Image to PDF', fromImgScreen);
     if (id === 'pages') return push('Pages', pagesScreen);
     if (id === 'sign') return push('Sign', signScreen);
-    if (id === 'lock') return push('Lock', notYet('Lock / unlock', 'Password lagana abhi bana nahi hai. Ye agle version me aayega.'));
+    if (id === 'lock') return push('Lock', lockScreen);
     if (id === 'print') return push('Print', notYet('Print', 'Phone par app ke andar print abhi nahi hai. PDF ko Documents me save karke kisi doosre app se print kar sakte hain - in-app print agle version me.'));
   }
 
@@ -256,6 +256,28 @@
       go.disabled = false;
     });
     box.appendChild(go);
+  }
+
+
+  // ---------- qpdf (lock / unlock) ----------
+  var qpdfMod = null;
+  async function qpdf() {
+    if (qpdfMod) return qpdfMod;
+    if (typeof Module !== 'function') throw new Error('qpdf load nahi hua');
+    qpdfMod = await Module({ locateFile: function (f) { return 'vendor/' + f; } });
+    return qpdfMod;
+  }
+  async function qpdfFile(bytes, args, inName, outName) {
+    var m = await qpdf();
+    try { m.FS.unlink(inName); } catch (e) { }
+    try { m.FS.unlink(outName); } catch (e) { }
+    m.FS.writeFile(inName, new Uint8Array(bytes));
+    var rc = m.callMain(args);
+    if (rc !== 0) throw new Error('qpdf exit ' + rc);
+    var out = m.FS.readFile(outName);
+    try { m.FS.unlink(inName); } catch (e) { }
+    try { m.FS.unlink(outName); } catch (e) { }
+    return out;
   }
 
   function splitScreen(box) {
@@ -604,6 +626,64 @@
           back();
         } catch (e) { pg(''); toast('Fail: ' + (e && e.message ? e.message : e), 4000); }
       }));
+    });
+  }
+
+
+  function lockScreen(box) {
+    needDoc(box, function (info) {
+      box.appendChild(h('div', 'tshint', 'Password lagane par PDF kholne ke liye password maangega. Password bhool gaye to file khud nahi khulegi - yaad rakhna.'));
+      var p1 = h('input', 'tsinput');
+      p1.type = 'password';
+      p1.placeholder = 'Naya password';
+      box.appendChild(p1);
+      var pg = progress(box);
+      var go = mkBtn('Password laga kar save karo', 'tsbtn pri', async function () {
+        var pw = String(p1.value || '').trim();
+        if (pw.length < 4) { toast('Kam se kam 4 akshar ka password'); return; }
+        go.disabled = true;
+        try {
+          pg('Lock ho raha hai...');
+          var bytes = await docBytes();
+          var out = await qpdfFile(bytes, ['--encrypt', pw, pw, '256', '--', 'in.pdf', 'out.pdf'], 'in.pdf', 'out.pdf');
+          var name = (info.name || 'PDF').replace(/\.pdf$/i, '') + ' (locked).pdf';
+          var res = await savePdf(name, out);
+          pg('');
+          toast('Lock ho gaya: ' + name + ' (' + whereMsg(res.ex) + ')', 4200);
+          back();
+        } catch (e) {
+          pg('');
+          toast('Lock fail: ' + (e && e.message ? e.message : e), 4000);
+        }
+        go.disabled = false;
+      });
+      box.appendChild(go);
+
+      box.appendChild(h('div', 'tshint', 'Pehle se locked PDF ka password hataana hai? Purana password daalo.'));
+      var p2 = h('input', 'tsinput');
+      p2.type = 'password';
+      p2.placeholder = 'Purana password';
+      box.appendChild(p2);
+      var go2 = mkBtn('Password hatao', 'tsbtn', async function () {
+        var pw = String(p2.value || '').trim();
+        if (!pw) { toast('Password daalo'); return; }
+        go2.disabled = true;
+        try {
+          pg('Lock hata raha hoon...');
+          var bytes = await docBytes();
+          var out = await qpdfFile(bytes, ['--password=' + pw, '--decrypt', 'in.pdf', 'out.pdf'], 'in.pdf', 'out.pdf');
+          var name = (info.name || 'PDF').replace(/\.pdf$/i, '') + ' (unlocked).pdf';
+          var res = await savePdf(name, out);
+          pg('');
+          toast('Lock hat gaya: ' + name + ' (' + whereMsg(res.ex) + ')', 4200);
+          back();
+        } catch (e) {
+          pg('');
+          toast('Password galat lagta hai ya file locked nahi hai', 4200);
+        }
+        go2.disabled = false;
+      });
+      box.appendChild(go2);
     });
   }
 
