@@ -204,6 +204,18 @@
     #side { width: 46vw; min-width: 190px; }
     #penbar { max-width: 94vw; }
   }
+  /* ---------- mobile chrome (sirf narrow screen) ---------- */
+  body.is-mobile #mobtop { display:flex; }
+  body.is-mobile #mobbar { display:flex; }
+  body.is-mobile #top { display:none; }
+  body.is-mobile #wrap { padding-bottom:56px; }
+  #mobtop { display:none; position:fixed; top:0; left:0; right:0; height:46px; z-index:60; align-items:center; justify-content:space-between; padding:0 10px; background:rgba(11,23,41,.94); backdrop-filter:blur(6px); border-bottom:1px solid rgba(255,255,255,.07); }
+  #mpage { height:28px; padding:0 12px; border-radius:14px; background:rgba(255,255,255,.08); color:#e8eef8; font-size:12.5px; display:inline-flex; align-items:center; font-variant-numeric:tabular-nums; }
+  #mmenu { width:34px; height:34px; border:none; border-radius:9px; background:rgba(255,255,255,.08); color:#e8eef8; font-size:16px; }
+  #mobbar { display:none; position:fixed; left:0; right:0; bottom:0; height:56px; z-index:60; background:rgba(11,23,41,.96); border-top:1px solid rgba(255,255,255,.08); align-items:stretch; }
+  #mobbar button { flex:1; background:transparent; border:none; color:#9fb3cd; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:10.5px; }
+  #mobbar button.on { color:#e8b24a; }
+  #mobbar svg { width:19px; height:19px; }
   #updbar { display:none; align-items:center; gap:10px; padding:6px 12px; background:rgba(232,178,74,.14); border-bottom:1px solid rgba(232,178,74,.35); color:#f0cf90; font-size:12px; flex:none; }
   #updbar button { height:24px; padding:0 10px; border-radius:7px; border:1px solid rgba(232,178,74,.5); background:rgba(232,178,74,.18); color:#f6d9a2; font-size:11.5px; cursor:pointer; }
   #updbar button:disabled { opacity:.6; cursor:default; }
@@ -240,6 +252,14 @@
   <button id="toggleNotes" title="Notes panel">Notes</button>
 </div>
 <div id="updbar"><span id="updtxt"></span><button id="updgo">Update karo</button><button id="updclose" title="Band karo">&#215;</button></div>
+<div id="mobtop"><span id="mpage">-</span><button id="mmenu" title="Menu">&#9776;</button></div>
+<div id="mobbar">
+  <button id="mbView" title="View mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.4"/><rect x="14" y="4" width="7" height="16" rx="1.4"/></svg><span>View</span></button>
+  <button id="mbEdit" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg><span>Edit</span></button>
+  <button id="mbManage" title="Manage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Manage</span></button>
+  <button id="mbShare" title="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><span>Share</span></button>
+  <button id="mbTools" title="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6a4 4 0 105.2 5.2L11 19.4 6.6 15 14 6z"/></svg><span>Tools</span></button>
+</div>
 <div id="wrap">
   <div id="thumbs"></div>
   <div id="pages"></div>
@@ -1782,6 +1802,34 @@
     }
   }
   window.__rishiLoadDoc = loadDoc;
+
+  // ---------- mobile chrome ----------
+  (function () {
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.matchMedia('(max-width: 760px)').matches;
+    if (!isMobile) return;
+    document.body.classList.add('is-mobile');
+    const pill = document.getElementById('mpage');
+    function paintPill() {
+      if (!pill) return;
+      if (!pdf) { pill.textContent = '-'; return; }
+      if (mode === 'book') pill.textContent = (state.spread ? curPage + '-' + Math.min(curPage + 1, pdf.numPages) : String(curPage)) + '/' + pdf.numPages;
+      else pill.textContent = curPage + '/' + pdf.numPages;
+    }
+    setInterval(paintPill, 400);
+    const bar = document.getElementById('mobbar');
+    const mbView = document.getElementById('mbView');
+    const mbEdit = document.getElementById('mbEdit');
+    const mbManage = document.getElementById('mbManage');
+    const mbShare = document.getElementById('mbShare');
+    const mbTools = document.getElementById('mbTools');
+    mbView.onclick = () => { document.getElementById('bookBtn').click(); paintPill(); };
+    mbEdit.onclick = () => { document.getElementById('pencilBtn').click(); mbEdit.classList.toggle('on', penOn); };
+    mbManage.onclick = () => { document.getElementById('toggleNotes').click(); mbManage.classList.toggle('on', !sideEl.classList.contains('hide')); };
+    mbShare.onclick = () => { document.getElementById('dl').click(); };
+    mbTools.onclick = () => { flash('Tools agle version me'); };
+    document.getElementById('mmenu').onclick = () => { document.getElementById('toggleNotes').click(); };
+  })();
+
 
   (async () => {
     if (!window.rishiPdf) { setStatus('PDF viewer load nahi hua'); return; }
