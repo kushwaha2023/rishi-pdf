@@ -68,7 +68,7 @@
     { id: 'pages', t: 'Pages', s: 'Hatao / ghumao' },
     { id: 'sign', t: 'Sign', s: 'Signature' },
     { id: 'lock', t: 'Lock', s: 'Jald aa raha hai', soon: true },
-    { id: 'print', t: 'Print', s: 'Share se print', soon: true }
+    { id: 'print', t: 'Print', s: 'Jald aa raha hai', soon: true }
   ];
 
   function grid(box) {
@@ -94,7 +94,7 @@
     if (id === 'pages') return push('Pages', pagesScreen);
     if (id === 'sign') return push('Sign', signScreen);
     if (id === 'lock') return push('Lock', notYet('Lock / unlock', 'Password lagana abhi bana nahi hai. Ye agle version me aayega.'));
-    if (id === 'print') return push('Print', notYet('Print', 'Phone par print system ke share menu se hota hai (Share se Print). App ke andar print agle version me.'));
+    if (id === 'print') return push('Print', notYet('Print', 'Phone par app ke andar print abhi nahi hai. PDF ko Documents me save karke kisi doosre app se print kar sakte hain - in-app print agle version me.'));
   }
 
   function notYet(title, msg) {
