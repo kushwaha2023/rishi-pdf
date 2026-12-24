@@ -664,6 +664,87 @@ async fn request_all_files() -> Value {
     }
 }
 
+
+// ---------- exports: Documents / Pictures me save ----------
+#[cfg(target_os = "android")]
+fn public_out_dir(kind: &str) -> Option<PathBuf> {
+    let base = if kind == "image" {
+        "/storage/emulated/0/Pictures"
+    } else {
+        "/storage/emulated/0/Documents"
+    };
+    let d = Path::new(base).join("RISHI PDF");
+    if fs::create_dir_all(&d).is_ok() {
+        Some(d)
+    } else {
+        None
+    }
+}
+
+fn unique_in(dir: &Path, name: &str) -> PathBuf {
+    let p = dir.join(name);
+    if !p.exists() {
+        return p;
+    }
+    let stem = p
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "file".to_string());
+    let ext = p
+        .extension()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    for i in 2..999 {
+        let cand = if ext.is_empty() {
+            dir.join(format!("{} ({})", stem, i))
+        } else {
+            dir.join(format!("{} ({}).{}", stem, i, ext))
+        };
+        if !cand.exists() {
+            return cand;
+        }
+    }
+    p
+}
+
+#[cfg_attr(not(target_os = "android"), allow(unused_variables))]
+fn save_public(app: &AppHandle, name: &str, kind: &str, data: &[u8]) -> Value {
+    #[cfg(target_os = "android")]
+    {
+        if let Some(d) = public_out_dir(kind) {
+            let target = unique_in(&d, name);
+            return match fs::write(&target, data) {
+                Ok(_) => json!({ "ok": true, "path": target.to_string_lossy(), "public": true }),
+                Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+            };
+        }
+    }
+    let d = data_dir(app).join("exports");
+    let _ = fs::create_dir_all(&d);
+    let target = unique_in(&d, name);
+    match fs::write(&target, data) {
+        Ok(_) => json!({ "ok": true, "path": target.to_string_lossy(), "public": false }),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn export_copy(app: AppHandle, src: String, name: String, kind: String) -> Value {
+    match fs::read(&src) {
+        Ok(b) => save_public(&app, &name, &kind, &b),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn export_bytes(app: AppHandle, name: String, kind: String, b64: String) -> Value {
+    use base64::Engine;
+    match base64::engine::general_purpose::STANDARD.decode(b64.as_bytes()) {
+        Ok(b) => save_public(&app, &name, &kind, &b),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -691,7 +772,9 @@ pub fn run() {
             library_put_end,
             device_scan,
             all_files_status,
-            request_all_files
+            request_all_files,
+            export_copy,
+            export_bytes
         ])
         .run(tauri::generate_context!())
         .expect("RISHI PDF start nahi hua");

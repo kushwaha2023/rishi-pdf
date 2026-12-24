@@ -21,11 +21,11 @@ jobs:
           import json, re
           p = 'src-tauri/tauri.conf.json'
           d = json.load(open(p))
-          d['version'] = '2.1.2'
+          d['version'] = '2.1.3'
           open(p, 'w').write(json.dumps(d, indent=2) + "\n")
           c = 'src-tauri/Cargo.toml'
           t = open(c).read()
-          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.2"', t, count=1, flags=re.M)
+          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.3"', t, count=1, flags=re.M)
           open(c, 'w').write(t)
           print('android version ->', d['version'])
           PY
@@ -95,9 +95,9 @@ jobs:
           IN="$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)"
           echo "input: $IN"
           "$BT/zipalign" -f 4 "$IN" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks android-keystore/rishi-release.jks --ks-type JKS --ks-pass pass:rishipdf --ks-key-alias rishi --key-pass pass:rishipdf --out "$RUNNER_TEMP/RISHI-PDF-2.1.2.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/RISHI-PDF-2.1.2.apk" | grep -E "SHA-256|Signer" | head -4
-          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.2.apk"
+          "$BT/apksigner" sign --ks android-keystore/rishi-release.jks --ks-type JKS --ks-pass pass:rishipdf --ks-key-alias rishi --key-pass pass:rishipdf --out "$RUNNER_TEMP/RISHI-PDF-2.1.3.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/RISHI-PDF-2.1.3.apk" | grep -E "SHA-256|Signer" | head -4
+          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.3.apk"
 
       - name: Show apk
         run: find src-tauri/gen/android -name "*.apk" -exec ls -l {} \;
@@ -105,5 +105,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rishi-pdf-apk
-          path: ${{ runner.temp }}/RISHI-PDF-2.1.2.apk
+          path: ${{ runner.temp }}/RISHI-PDF-2.1.3.apk
           if-no-files-found: error

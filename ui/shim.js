@@ -160,6 +160,12 @@
     requestAllFiles: function () {
       return inv('request_all_files').catch(function (e) { return { ok: false, error: String(e) }; });
     },
+    exportCopy: function (src, name, kind) {
+      return inv('export_copy', { src: src, name: name, kind: kind }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
+    exportBytes: function (name, kind, b64) {
+      return inv('export_bytes', { name: name, kind: kind, b64: b64 }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
     appVersion: function () { return inv('app_version').catch(function () { return '2.0.0'; }); }
   };
 

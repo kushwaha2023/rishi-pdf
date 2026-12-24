@@ -270,6 +270,52 @@
            color:#e8eef8; font-size:18px; line-height:1; padding:0; }
   body.is-mobile.has-doc #mback { display:inline-flex; align-items:center; justify-content:center; }
   body.is-mobile #emptybox { display:none !important; }
+  /* ---------- tools sheet ---------- */
+  #toolsheet { position:fixed; inset:0; z-index:90; display:none; background:rgba(4,9,18,.55); }
+  #toolsheet.on { display:flex; align-items:flex-end; }
+  #tsheet { width:100%; max-height:86vh; display:flex; flex-direction:column; background:linear-gradient(180deg,#0f1e34,#0b1728);
+            border-top:1px solid rgba(255,255,255,.1); border-radius:16px 16px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,.5); }
+  #tshead { flex:none; display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.08); }
+  #tstitle { flex:1; font-size:14px; font-weight:600; color:#eaf1fb; text-align:center; }
+  #tsback, #tsclose { width:32px; height:32px; border:none; border-radius:9px; background:rgba(255,255,255,.08); color:#e8eef8;
+                      font-size:17px; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
+  #tsback { display:none; }
+  #tsbody { flex:1; overflow:auto; padding:12px; }
+  .tsgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+  .tstile { display:flex; flex-direction:column; align-items:center; gap:5px; padding:12px 6px; border-radius:12px;
+            border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.045); color:#dbe6f6; }
+  .tstile:active { background:rgba(255,255,255,.1); }
+  .tstile svg { width:22px; height:22px; color:var(--accent); }
+  .tstile b { font-size:11.5px; font-weight:600; }
+  .tstile span { font-size:10px; color:var(--dim); }
+  .tshint, .tsnote { font-size:11.5px; color:var(--dim); line-height:1.6; margin-bottom:10px; }
+  .tsnote { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:10px; color:#c6d3e6; }
+  .tsbtn { width:100%; height:36px; margin-top:8px; border-radius:10px; border:1px solid rgba(255,255,255,.13);
+           background:#12203a; color:#dbe6f6; font-size:12.5px; }
+  .tsbtn.pri { background:var(--accent); border-color:var(--accent); color:#101d31; font-weight:600; }
+  .tsbtn:disabled { opacity:.6; }
+  .tssel, .tsinput { width:100%; height:34px; margin-bottom:8px; border-radius:9px; border:1px solid rgba(255,255,255,.13);
+                     background:#12203a; color:#dbe6f6; font-size:12.5px; padding:0 10px; }
+  .tslist { border:1px solid rgba(255,255,255,.08); border-radius:11px; overflow:hidden; margin-bottom:8px; }
+  .tsrow { display:flex; align-items:center; gap:9px; padding:9px 10px; border-bottom:1px solid rgba(255,255,255,.06); }
+  .tsrow:last-child { border-bottom:none; }
+  .tsrow input { width:16px; height:16px; accent-color:#e8b24a; }
+  .tsrowtxt { flex:1; min-width:0; }
+  .tsrowname { font-size:12px; color:#e6eef9; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tsrowmeta { font-size:10.5px; color:var(--dim); margin-top:2px; }
+  .tsbadge:empty { display:none; }
+  .tsbadge { flex:none; min-width:18px; height:18px; border-radius:9px; background:rgba(232,178,74,.22); color:#f0cf90;
+             font-size:10.5px; display:inline-flex; align-items:center; justify-content:center; }
+  .tsprog { font-size:11.5px; color:#f0cf90; min-height:16px; margin:6px 0; }
+  .tsactions { display:flex; gap:8px; }
+  .tsactions .tsbtn { margin-top:0; }
+  .tspages { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .tspage { position:relative; border-radius:8px; border:1px solid rgba(255,255,255,.12); background:#fff; padding:0; overflow:hidden; }
+  .tspage canvas { display:block; width:100%; height:auto; }
+  .tspage.on { outline:2px solid var(--accent); }
+  .tspnum { position:absolute; right:3px; bottom:3px; background:rgba(11,23,41,.75); color:#e8eef8; font-size:10px; padding:0 5px; border-radius:6px; }
+  .tssign { background:#fff; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,.15); }
+  .tssign canvas { display:block; width:100%; height:auto; touch-action:none; }
 </style>
 </head>
 <body>
@@ -295,6 +341,7 @@
   <button id="fsBtn" title="Full screen (Esc se wapas)" style="width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button id="zout" title="Chhota">-</button><span id="zval">100%</span><button id="zin" title="Bada">+</button>
   <button id="toggleNotes" title="Notes panel">Notes</button>
+  <button id="toolsBtn" title="Tools">Tools</button>
 </div>
 <div id="updbar"><span id="updtxt"></span><button id="updgo">Update karo</button><button id="updclose" title="Band karo">&#215;</button></div>
 <div id="mobtop"><button id="mback" title="Home">&#8249;</button><span id="mpage">-</span><button id="mmenu" title="Menu">&#9776;</button></div>
@@ -387,6 +434,16 @@
     <button data-tab="fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8L12 3.6z"/></svg><span>Favorite</span></button>
   </div>
 </div>
+<div id="toolsheet">
+  <div id="tsheet">
+    <div id="tshead">
+      <button id="tsback" title="Wapas">&#8249;</button>
+      <span id="tstitle">Tools</span>
+      <button id="tsclose" title="Band karo">&#215;</button>
+    </div>
+    <div id="tsbody"></div>
+  </div>
+</div>
 <div id="status">PDF khul raha hai...</div>
 <div id="toast"></div>
 
@@ -400,6 +457,7 @@
   let SRC = params.get('file') || '';
   const SRC2 = params.get('file2') || '';
   let KEY = params.get('key') || SRC;
+  let LAST_DATA = null;
 
   const pagesEl = document.getElementById('pages');
   const sideEl = document.getElementById('side');
@@ -1572,6 +1630,7 @@
       const r = await window.rishiPdf.bytes(src);
       if (!r || !r.ok) { p2nameEl.textContent = 'Dusri PDF'; flash('Dusri PDF khul nahi payi'); p2emptyEl.style.display = 'flex'; return; }
       const data = r.data instanceof Uint8Array ? r.data : new Uint8Array(r.data);
+      LAST_DATA = data;
       pdf2 = await pdfjsLib.getDocument({ data: data, isEvalSupported: false }).promise;
       pdf2Name = name || 'PDF';
       p2nameEl.textContent = pdf2Name;
@@ -1799,6 +1858,8 @@
   document.getElementById('expSave').onclick = () => exportNotes('save');
 
   // ---------- standalone app: Open button + koi file nahi ----------
+  const toolsBtnEl = document.getElementById('toolsBtn');
+  if (toolsBtnEl) toolsBtnEl.onclick = () => { if (window.__rishiTools) window.__rishiTools.open(); };
   document.getElementById('openBtn').onclick = async () => {
     try { await window.rishiPdf.openMain(); } catch (_) {}
   };
@@ -1849,6 +1910,7 @@
       const eb = document.getElementById('emptybox');
       if (eb && eb.parentNode) eb.parentNode.removeChild(eb);
       await build();
+      setStatus('');
       renderSide();
       buildThumbs();
       if (curPage > 1) gotoPage(curPage);
@@ -1863,6 +1925,15 @@
     }
   }
   window.__rishiLoadDoc = loadDoc;
+  window.__rishiDocInfo = function () {
+    return { src: SRC, name: (document.getElementById('fname').textContent || 'PDF'), pages: pdf ? pdf.numPages : 0, page: curPage };
+  };
+  window.__rishiDocBytes = async function () {
+    if (LAST_DATA) return LAST_DATA;
+    if (!SRC) return null;
+    const r = await window.rishiPdf.bytes(SRC);
+    return r && r.ok ? r.data : null;
+  };
 
   // ---------- mobile chrome ----------
   (function () {
@@ -1888,7 +1959,7 @@
     mbEdit.onclick = () => { document.getElementById('pencilBtn').click(); mbEdit.classList.toggle('on', penOn); };
     mbManage.onclick = () => { document.getElementById('toggleNotes').click(); mbManage.classList.toggle('on', !sideEl.classList.contains('hide')); };
     mbShare.onclick = () => { document.getElementById('dl').click(); };
-    mbTools.onclick = () => { flash('Tools agle version me'); };
+    mbTools.onclick = () => { if (window.__rishiTools) window.__rishiTools.open(); };
     document.getElementById('mmenu').onclick = () => { document.getElementById('toggleNotes').click(); };
   })();
 
@@ -1910,6 +1981,7 @@
 </script>
 
 <script src="home.js"></script>
+<script src="tools.js"></script>
 <script>
 (function(){
   var D = {"Open": ["Open", "खोलो"], "Pages": ["Pages", "पेज"], "Normal": ["Normal", "सामान्य"], "Dark": ["Dark", "गहरा"], "Sepia": ["Sepia", "सेपिया"], "Rotate": ["Rotate", "घुमाओ"], "Fit": ["Fit", "फिट"], "Reading": ["Reading", "पढ़ाई"], "Pencil": ["Pencil", "पेंसिल"], "Book view": ["Book view", "किताब"], "Bookmark": ["Bookmark", "बुकमार्क"], "Download": ["Download", "डाउनलोड"], "Print": ["Print", "प्रिंट"], "Notes": ["Notes", "नोट्स"], "Bookmarks": ["Bookmarks", "बुकमार्क"], "Highlights aur notes": ["Highlights and notes", "हाइलाइट और नोट्स"], "Save PDF": ["Save PDF", "PDF सेव करो"], "Save karo": ["Save", "सेव करो"], "Copy": ["Copy", "कॉपी"], "Eraser": ["Eraser", "रबर"], "Highlight:": ["Highlight:", "हाइलाइट:"], "Hatao": ["Remove", "हटाओ"], "Dobara": ["Retry", "दोबारा"], "Band": ["Close", "बंद"], "1 page": ["1 page", "1 पेज"], "2 page": ["2 page", "2 पेज"], "Dusri PDF": ["Second PDF", "दूसरी PDF"], "Dusri PDF chuno": ["Choose second PDF", "दूसरी PDF चुनो"], "Badlo": ["Change", "बदलो"], "Translate": ["Translate", "अनुवाद"], "Koi highlight nahi.": ["No highlights yet.", "अभी कोई हाइलाइट नहीं."], "PDF khul raha hai...": ["Opening PDF...", "PDF खुल रही है..."], "PDF kholo - Open dabao ya file yahan drag karo": ["Open a PDF - press Open or drag a file here", "PDF खोलो - Open दबाओ या फाइल यहाँ खींचो"], "Full screen se bahar (Esc)": ["Exit full screen (Esc)", "फुल स्क्रीन से बाहर (Esc)"], "Bhasha": ["Language", "भाषा"], "Notes panel": ["Notes panel", "नोट्स पैनल"], "PDF kholo (Ctrl+O)": ["Open PDF (Ctrl+O)", "PDF खोलो (Ctrl+O)"], "PDF me dhoondo": ["Search in PDF", "PDF में ढूंढो"], "Pichhla match": ["Previous match", "पिछला मैच"], "Agla match": ["Next match", "अगला मैच"], "Page thumbnails": ["Page thumbnails", "पेज थंबनेल"], "Page ka rang": ["Page colour", "पेज का रंग"], "Fit width": ["Fit width", "चौड़ाई में फिट"], "Reading mode": ["Reading mode", "पढ़ने का मोड"], "PDF download karo": ["Download PDF", "PDF डाउनलोड करो"], "PDF print karo": ["Print PDF", "PDF प्रिंट करो"], "Do PDF side by side": ["Two PDFs side by side", "दो PDF साथ-साथ"], "Full screen (Esc se wapas)": ["Full screen (Esc to exit)", "फुल स्क्रीन (Esc से वापस)"], "Chhota": ["Zoom out", "छोटा"], "Bada": ["Zoom in", "बड़ा"], "Panel band karo": ["Close panel", "पैनल बंद करो"], "Bookmark ke liye upar \"Bookmark\" dabo.": ["Press \"Bookmark\" above to bookmark.", "बुकमार्क के लिए ऊपर \"Bookmark\" दबाओ."], "Abhi koi highlight nahi. PDF me text select karke rang chuno.": ["No highlights yet. Select text in the PDF and pick a colour.", "अभी कोई हाइलाइट नहीं. PDF में टेक्स्ट सेलेक्ट करके रंग चुनो."], "Do PDF ek saath side by side dikhenge. Button dobara dabane par normal.": ["Both PDFs side by side. Press the button again for normal.", "दो PDF साथ-साथ दिखेंगी. बटन दोबारा दबाने पर सामान्य."], "Side by side band karo": ["Close side by side", "साइड बाय साइड बंद करो"], "Is highlight par note likho...": ["Write a note on this highlight...", "इस हाइलाइट पर नोट लिखो..."], "Poore PDF par marks ke saath notes PDF me save karo": ["Save notes with marks as PDF", "पूरी PDF पर मार्क्स के साथ नोट्स PDF में सेव करो"], "Poore PDF par marks ke saath print karo": ["Print with marks", "मार्क्स के साथ प्रिंट करो"], "Text copy karo": ["Copy text", "टेक्स्ट कॉपी करो"], "Book full screen": ["Book full screen", "किताब फुल स्क्रीन"], "PDF kholo": ["Open PDF", "PDF खोलो"], "Home": ["Home", "होम"], "Recent": ["Recent", "हाल के"], "Favorite": ["Favorite", "पसंदीदा"], "Phone ki PDFs": ["PDFs on phone", "फोन की PDFs"], "Abhi koi PDF nahi": ["No PDFs yet", "अभी कोई PDF नहीं"], "Upar \"PDF kholo\" dabao - pehla PDF phone me aa jayega": ["Tap \"Open PDF\" above - your first PDF will show up here", "ऊपर \"PDF खोलो\" दबाओ - पहली PDF यहाँ आ जाएगी"]};
