@@ -7,6 +7,7 @@ on:
     paths:
       - "src-tauri/**"
       - "ui/**"
+      - "android-src/**"
       - ".github/workflows/build-android.yml"
 
 jobs:
