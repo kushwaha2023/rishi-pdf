@@ -20,14 +20,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Android SDK packages
+      - name: Android SDK / NDK (runner preinstalled)
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973" 2>&1 | tail -5
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973"
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+          NDK="$(ls -d $ANDROID_HOME/ndk/* 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$NDK" ]; then
+            sdkmanager --install "ndk;27.0.12077973" 2>&1 | tail -3
+            NDK="$ANDROID_HOME/ndk/27.0.12077973"
+          fi
+          echo "NDK_HOME=$NDK" >> $GITHUB_ENV
+          echo "using NDK: $NDK"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
