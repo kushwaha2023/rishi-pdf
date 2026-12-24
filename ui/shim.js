@@ -10,7 +10,7 @@
   function openMain() {
     return inv('pick_pdf').then(function (r) {
       if (r && r.ok && r.path) {
-        location.href = 'pdfview.html?file=' + enc(r.path) + '&key=' + enc(r.path);
+        location.href = 'index.html?file=' + enc(r.path) + '&key=' + enc(r.path);
       }
       return r || { ok: false };
     });

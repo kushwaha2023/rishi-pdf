@@ -34,6 +34,20 @@ jobs:
           dir src-tauri\target\release\bundle\nsis
           dir src-tauri\target\release\bundle
 
+      - name: Verify embedded frontend assets
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem src-tauri\target\release\*.exe | Select-Object -First 1
+          "exe: $($exe.Name) $($exe.Length) bytes"
+          $bytes = [System.IO.File]::ReadAllBytes($exe.FullName)
+          $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+          $need = @('index.html','shim.js','pdf.min.js','pdf.worker.min.js','pdf-lib.min.js')
+          $fail = $false
+          foreach ($n in $need) {
+            if ($text.Contains($n)) { "FOUND $n" } else { "MISSING $n"; if ($n -eq 'index.html') { $fail = $true } }
+          }
+          if ($fail) { exit 1 }
+
       - uses: actions/upload-artifact@v4
         with:
           name: rishi-pdf-nsis
