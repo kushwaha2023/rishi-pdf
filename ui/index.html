@@ -1862,6 +1862,7 @@
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.matchMedia('(max-width: 760px)').matches;
     if (!isMobile) return;
     document.body.classList.add('is-mobile');
+    sideEl.classList.add('hide');
     const pill = document.getElementById('mpage');
     function paintPill() {
       if (!pill) return;
