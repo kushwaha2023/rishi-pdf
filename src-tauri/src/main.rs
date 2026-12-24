@@ -3,7 +3,8 @@
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use std::io::Write;
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 fn data_dir(app: &AppHandle) -> PathBuf {
     let d = match app.path().app_data_dir() {
@@ -191,6 +192,131 @@ async fn translate(texts: Vec<String>, target: String) -> Result<Vec<String>, St
     Ok(out)
 }
 
+fn now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+fn ver_parts(v: &str) -> Vec<u64> {
+    v.trim_start_matches('v')
+        .split('.')
+        .map(|x| x.parse::<u64>().unwrap_or(0))
+        .collect()
+}
+
+fn ver_gt(a: &str, b: &str) -> bool {
+    let (x, y) = (ver_parts(a), ver_parts(b));
+    for i in 0..3 {
+        let p = *x.get(i).unwrap_or(&0);
+        let q = *y.get(i).unwrap_or(&0);
+        if p > q { return true; }
+        if p < q { return false; }
+    }
+    false
+}
+
+#[tauri::command]
+async fn check_update() -> Value {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let url = format!(
+        "https://raw.githubusercontent.com/kushwaha2023/rishi-pdf/main/tauri-version.json?t={}",
+        now_ms()
+    );
+    let client = match reqwest::Client::builder().build() {
+        Ok(c) => c,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e), "current": current }),
+    };
+    let resp = match client
+        .get(&url)
+        .header("Cache-Control", "no-cache")
+        .header("User-Agent", "RISHI-PDF")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e), "current": current }),
+    };
+    let v: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e), "current": current }),
+    };
+    let latest = v.get("version").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let notes = v.get("notes").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let dl = v.get("url").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let has = !latest.is_empty() && ver_gt(&latest, &current);
+    json!({ "ok": true, "current": current, "latest": latest, "hasUpdate": has, "notes": notes, "url": dl })
+}
+
+#[tauri::command]
+async fn download_installer(app: AppHandle, url: String, version: String) -> Value {
+    let client = match reqwest::Client::builder().build() {
+        Ok(c) => c,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+    };
+    let mut resp = match client.get(&url).header("User-Agent", "RISHI-PDF").send().await {
+        Ok(r) => r,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+    };
+    if !resp.status().is_success() {
+        return json!({ "ok": false, "error": format!("HTTP {}", resp.status()) });
+    }
+    let total = resp.content_length().unwrap_or(0);
+    let path = std::env::temp_dir().join(format!("RISHI-PDF-Setup-{}.exe", version));
+    let mut file = match std::fs::File::create(&path) {
+        Ok(f) => f,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+    };
+    let mut done: u64 = 0;
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) => {
+                if let Err(e) = file.write_all(&chunk) {
+                    return json!({ "ok": false, "error": format!("{}", e) });
+                }
+                done += chunk.len() as u64;
+                let _ = app.emit("update-progress", json!({ "done": done, "total": total }));
+            }
+            Ok(None) => break,
+            Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+        }
+    }
+    json!({ "ok": true, "path": path.to_string_lossy(), "size": done })
+}
+
+#[tauri::command]
+fn run_installer(app: AppHandle, path: String) -> Value {
+    match std::process::Command::new(&path).spawn() {
+        Ok(_) => {
+            let h = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(900));
+                h.exit(0);
+            });
+            json!({ "ok": true })
+        }
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn open_url(url: String) -> bool {
+    #[cfg(windows)]
+    {
+        let u = url.replace('&', "^&");
+        return std::process::Command::new("cmd")
+            .args(["/C", "start", "", &u])
+            .spawn()
+            .is_ok();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = url;
+        false
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -206,7 +332,11 @@ fn main() {
             annots_set,
             fullscreen,
             app_version,
-            translate
+            translate,
+            check_update,
+            download_installer,
+            run_installer,
+            open_url
         ])
         .run(tauri::generate_context!())
         .expect("RISHI PDF start nahi hua");

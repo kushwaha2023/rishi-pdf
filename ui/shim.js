@@ -90,4 +90,81 @@
     recent: function () { return Promise.resolve([]); },
     appVersion: function () { return inv('app_version').catch(function () { return '2.0.0'; }); }
   };
+
+  // ---------- in-app update ----------
+  function initUpdate() {
+    var bar = document.getElementById('updbar');
+    var txt = document.getElementById('updtxt');
+    var go = document.getElementById('updgo');
+    var x = document.getElementById('updclose');
+    var chk = document.getElementById('updcheck');
+    var verlab = document.getElementById('verlab');
+    if (!bar || !txt || !go) return;
+    var info = null, busy = false;
+
+    function show(msg) { txt.textContent = msg; bar.style.display = 'flex'; }
+    function hide() { if (!busy) bar.style.display = 'none'; }
+
+    function fail(r) {
+      busy = false;
+      go.disabled = false;
+      go.textContent = 'Download link kholo';
+      show('Update fail: ' + ((r && r.error) || 'unknown'));
+      go.onclick = function () { if (info && info.url) inv('open_url', { url: info.url }); };
+      x.style.display = '';
+    }
+
+    async function check(manual) {
+      if (manual) show('Check ho raha hai...');
+      var r = await inv('check_update').catch(function (e) { return { ok: false, error: String(e) }; });
+      if (!r || !r.ok) {
+        if (manual) { show('Update check fail: ' + ((r && r.error) || 'unknown')); setTimeout(hide, 6000); }
+        return r;
+      }
+      if (verlab) verlab.textContent = 'v' + r.current;
+      if (!r.hasUpdate) {
+        if (manual) { show('Aap latest version par hain (v' + r.current + ')'); setTimeout(hide, 5000); }
+        return r;
+      }
+      info = r;
+      go.disabled = false;
+      go.textContent = 'Update karo';
+      go.onclick = start;
+      x.style.display = '';
+      show('Naya version v' + r.latest + ' available (abhi v' + r.current + ')');
+      return r;
+    }
+
+    async function start() {
+      if (!info || busy) return;
+      busy = true;
+      go.disabled = true;
+      x.style.display = 'none';
+      show('Download ho raha hai...');
+      var d = await inv('download_installer', { url: info.url, version: info.latest }).catch(function (e) { return { ok: false, error: String(e) }; });
+      if (!d || !d.ok) { fail(d); return; }
+      show('Install ho raha hai...');
+      var r = await inv('run_installer', { path: d.path }).catch(function (e) { return { ok: false, error: String(e) }; });
+      if (!r || !r.ok) { fail(r); return; }
+      show('Installer khul gaya - app band ho rahi hai');
+    }
+
+    if (window.__TAURI__ && window.__TAURI__.event) {
+      window.__TAURI__.event.listen('update-progress', function (e) {
+        var p = (e && e.payload) || {};
+        if (p.total) show('Download ho raha hai... ' + Math.round((p.done * 100) / p.total) + '%');
+        else show('Download ho raha hai... ' + Math.round((p.done || 0) / 1048576) + ' MB');
+      });
+    }
+
+    if (x) x.onclick = hide;
+    if (chk) chk.onclick = function () { check(true); };
+    check(false);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(initUpdate, 1200); });
+  } else {
+    setTimeout(initUpdate, 1200);
+  }
 })();
