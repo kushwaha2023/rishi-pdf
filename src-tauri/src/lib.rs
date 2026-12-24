@@ -353,6 +353,203 @@ fn open_url(url: String) -> bool {
     }
 }
 
+
+// ---------- library: phone me rakhi PDFs ----------
+fn sanitize_pdf_name(n: &str) -> String {
+    let base = n.rsplit(|c| c == '/' || c == '\\').next().unwrap_or(n);
+    let mut out: String = base
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"|?*".contains(c) { '_' } else { c })
+        .collect();
+    out = out.trim().trim_start_matches('.').to_string();
+    if out.is_empty() {
+        out = "PDF".to_string();
+    }
+    if !out.to_lowercase().ends_with(".pdf") {
+        out.push_str(".pdf");
+    }
+    out
+}
+
+fn library_dir(app: &AppHandle) -> PathBuf {
+    let d = data_dir(app).join("library");
+    let _ = fs::create_dir_all(&d);
+    d
+}
+
+fn file_item(p: &Path) -> Value {
+    let md = fs::metadata(p).ok();
+    let size = md.as_ref().map(|m| m.len()).unwrap_or(0);
+    let mtime = md
+        .as_ref()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    json!({
+        "name": p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
+        "path": p.to_string_lossy(),
+        "size": size,
+        "mtime": mtime
+    })
+}
+
+#[tauri::command]
+fn library_list(app: AppHandle) -> Value {
+    let dir = library_dir(&app);
+    let mut items: Vec<Value> = Vec::new();
+    if let Ok(rd) = fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if !p.is_file() {
+                continue;
+            }
+            if !e.file_name().to_string_lossy().to_lowercase().ends_with(".pdf") {
+                continue;
+            }
+            items.push(file_item(&p));
+        }
+    }
+    items.sort_by(|a, b| {
+        let am = a.get("mtime").and_then(|x| x.as_u64()).unwrap_or(0);
+        let bm = b.get("mtime").and_then(|x| x.as_u64()).unwrap_or(0);
+        bm.cmp(&am)
+    });
+    json!({ "ok": true, "items": items })
+}
+
+#[tauri::command]
+fn library_put_start(app: AppHandle, name: String) -> Value {
+    let dir = library_dir(&app);
+    let id = format!("up{}", now_ms());
+    let tmp = dir.join(format!(".{}.part", id));
+    match fs::File::create(&tmp) {
+        Ok(_) => json!({ "ok": true, "id": id, "name": sanitize_pdf_name(&name) }),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn library_put_chunk(app: AppHandle, id: String, b64: String) -> Value {
+    use base64::Engine;
+    let dir = library_dir(&app);
+    let tmp = dir.join(format!(".{}.part", id));
+    let bytes = match base64::engine::general_purpose::STANDARD.decode(b64.as_bytes()) {
+        Ok(b) => b,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+    };
+    let mut f = match fs::OpenOptions::new().append(true).open(&tmp) {
+        Ok(f) => f,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+    };
+    match f.write_all(&bytes) {
+        Ok(_) => json!({ "ok": true, "written": bytes.len() }),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn library_put_end(app: AppHandle, id: String, name: String) -> Value {
+    let dir = library_dir(&app);
+    let tmp = dir.join(format!(".{}.part", id));
+    if !tmp.exists() {
+        return json!({ "ok": false, "error": "upload adhura hai" });
+    }
+    let mut target = dir.join(sanitize_pdf_name(&name));
+    if target.exists() {
+        let tlen = fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
+        let nlen = fs::metadata(&tmp).map(|m| m.len()).unwrap_or(1);
+        if tlen == nlen {
+            let _ = fs::remove_file(&target);
+        } else {
+            let stem = target
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "PDF".to_string());
+            for i in 2..999 {
+                let cand = dir.join(format!("{} ({}).pdf", stem, i));
+                if !cand.exists() {
+                    target = cand;
+                    break;
+                }
+            }
+        }
+    }
+    match fs::rename(&tmp, &target) {
+        Ok(_) => {
+            let mut it = file_item(&target);
+            if let Some(o) = it.as_object_mut() {
+                o.insert("ok".to_string(), json!(true));
+            }
+            it
+        }
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[cfg(target_os = "android")]
+fn scan_pdfs(root: &Path, depth: usize, out: &mut Vec<Value>, limit: usize) {
+    if depth == 0 || out.len() >= limit {
+        return;
+    }
+    let rd = match fs::read_dir(root) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for e in rd.flatten() {
+        if out.len() >= limit {
+            return;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        if name == "Android" || name == "DCIM" || name == "Movies" || name == "Music" {
+            continue;
+        }
+        let p = e.path();
+        match e.file_type() {
+            Ok(t) if t.is_dir() => scan_pdfs(&p, depth - 1, out, limit),
+            Ok(t) if t.is_file() => {
+                if name.to_lowercase().ends_with(".pdf") {
+                    out.push(file_item(&p));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[tauri::command]
+async fn device_scan() -> Value {
+    #[cfg(target_os = "android")]
+    {
+        let mut items: Vec<Value> = Vec::new();
+        let mut readable = false;
+        for root in [
+            "/storage/emulated/0/Download",
+            "/storage/emulated/0/Documents",
+            "/storage/emulated/0",
+        ] {
+            if fs::read_dir(root).is_ok() {
+                readable = true;
+                scan_pdfs(Path::new(root), 5, &mut items, 400);
+            }
+        }
+        items.sort_by(|a, b| {
+            let am = a.get("mtime").and_then(|x| x.as_u64()).unwrap_or(0);
+            let bm = b.get("mtime").and_then(|x| x.as_u64()).unwrap_or(0);
+            bm.cmp(&am)
+        });
+        items.dedup_by(|a, b| a.get("path") == b.get("path"));
+        json!({ "ok": true, "readable": readable, "items": items })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        json!({ "ok": true, "readable": false, "items": [] })
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -373,7 +570,12 @@ pub fn run() {
             check_update,
             download_installer,
             run_installer,
-            open_url
+            open_url,
+            library_list,
+            library_put_start,
+            library_put_chunk,
+            library_put_end,
+            device_scan
         ])
         .run(tauri::generate_context!())
         .expect("RISHI PDF start nahi hua");

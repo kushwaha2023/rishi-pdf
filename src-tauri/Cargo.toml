@@ -1,6 +1,6 @@
 [package]
 name = "rishi-pdf"
-version = "2.0.3"
+version = "2.0.4"
 description = "RISHI PDF - PDF reader"
 authors = ["Ankush Kushwaha"]
 edition = "2021"
@@ -18,6 +18,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 urlencoding = "2"
+base64 = "0.22"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.14"

@@ -225,6 +225,44 @@
   #langrow { display:flex; align-items:center; gap:6px; padding:6px 10px; border-bottom:1px solid rgba(255,255,255,.07); font-size:11px; color:var(--dim); }
   #langrow select { background:#12203a; color:#dbe6f6; border:1px solid rgba(255,255,255,.13); border-radius:6px; padding:2px 4px; font-size:11px; }
   #expbar button.pri { border-color:rgba(232,178,74,.5); background:rgba(232,178,74,.18); color:#f0cf90; }
+  /* ---------- home screen (phone) ---------- */
+  #home { display:none; position:fixed; inset:0; z-index:80; flex-direction:column;
+          background:linear-gradient(180deg,#0c1a2e,#0a1526 45%,#091322); }
+  #homeTop { flex:none; display:flex; align-items:center; gap:10px; height:56px; padding:0 14px;
+             border-bottom:1px solid var(--border); background:rgba(16,31,54,.6); }
+  #homeTitle { font-size:15px; font-weight:700; letter-spacing:.2px; color:#eaf1fb; }
+  #homeSub { font-size:11px; color:var(--dim); }
+  #homeOpen { margin-left:auto; height:32px; padding:0 15px; border:none; border-radius:9px;
+              background:var(--accent); color:#101d31; font-weight:600; font-size:12.5px; }
+  #homeBody { flex:1; overflow:auto; -webkit-overflow-scrolling:touch; padding:10px 10px 76px; }
+  #homeBody::-webkit-scrollbar { width:8px; }
+  #homeBody::-webkit-scrollbar-thumb { background:rgba(255,255,255,.14); border-radius:6px; }
+  .hrow { display:flex; align-items:center; gap:11px; padding:9px; margin-bottom:8px; border-radius:12px;
+          background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.07); }
+  .hrow:active { background:rgba(255,255,255,.1); }
+  .hthumb { flex:none; width:52px; height:70px; border-radius:6px; background:#fff;
+            border:1px solid rgba(255,255,255,.16); display:block; }
+  .hmeta { flex:1; min-width:0; }
+  .hname { font-size:13px; font-weight:600; color:#eaf1fb; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hsub { font-size:11px; color:var(--dim); margin-top:3px; }
+  .hstar { flex:none; width:36px; height:36px; padding:0; border:none; background:transparent; color:#5b6d86;
+           display:flex; align-items:center; justify-content:center; }
+  .hstar svg { width:19px; height:19px; }
+  .hstar.on { color:var(--accent); }
+  .hsec { font-size:11px; color:var(--dim); letter-spacing:.4px; text-transform:uppercase; margin:14px 4px 8px; }
+  #homeEmpty { display:none; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+               padding:64px 26px; text-align:center; color:var(--dim); font-size:12.5px; line-height:1.6; }
+  #homeEmpty b { color:#eaf1fb; font-size:14px; font-weight:600; }
+  #homeTabs { position:fixed; left:0; right:0; bottom:0; height:58px; display:flex; z-index:81;
+              background:rgba(11,23,41,.98); border-top:1px solid rgba(255,255,255,.08); }
+  #homeTabs button { flex:1; background:transparent; border:none; color:#9fb3cd; font-size:10.5px;
+                     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+  #homeTabs button.on { color:var(--accent); }
+  #homeTabs svg { width:19px; height:19px; }
+  #mback { display:none; width:34px; height:34px; border:none; border-radius:9px; background:rgba(255,255,255,.08);
+           color:#e8eef8; font-size:18px; line-height:1; padding:0; }
+  body.is-mobile.has-doc #mback { display:inline-flex; align-items:center; justify-content:center; }
+  body.is-mobile #emptybox { display:none !important; }
 </style>
 </head>
 <body>
@@ -252,7 +290,7 @@
   <button id="toggleNotes" title="Notes panel">Notes</button>
 </div>
 <div id="updbar"><span id="updtxt"></span><button id="updgo">Update karo</button><button id="updclose" title="Band karo">&#215;</button></div>
-<div id="mobtop"><span id="mpage">-</span><button id="mmenu" title="Menu">&#9776;</button></div>
+<div id="mobtop"><button id="mback" title="Home">&#8249;</button><span id="mpage">-</span><button id="mmenu" title="Menu">&#9776;</button></div>
 <div id="mobbar">
   <button id="mbView" title="View mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.4"/><rect x="14" y="4" width="7" height="16" rx="1.4"/></svg><span>View</span></button>
   <button id="mbEdit" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg><span>Edit</span></button>
@@ -326,6 +364,21 @@
   <div class="th"><b id="trdir">Translate</b><span class="x" id="trclose">&#215;</span></div>
   <div class="bd" id="trbody"></div>
   <div class="ft"><button id="trcopy">Copy</button><button id="trretry">Dobara</button></div>
+</div>
+<div id="home">
+  <div id="homeTop">
+    <div><div id="homeTitle">RISHI PDF</div><div id="homeSub"></div></div>
+    <button id="homeOpen">PDF kholo</button>
+  </div>
+  <div id="homeBody">
+    <div id="homeList"></div>
+    <div id="homeEmpty"><b>Abhi koi PDF nahi</b><div>Upar "PDF kholo" dabao - pehla PDF phone me aa jayega</div></div>
+  </div>
+  <div id="homeTabs">
+    <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 11.2 12 4l8 7.2V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button data-tab="recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.6V12l3.2 1.9"/></svg><span>Recent</span></button>
+    <button data-tab="fav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8L12 3.6z"/></svg><span>Favorite</span></button>
+  </div>
 </div>
 <div id="status">PDF khul raha hai...</div>
 <div id="toast"></div>
@@ -1747,6 +1800,7 @@
   });
   if (!SRC) {
     setStatus('');
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) window.__wantHome = true;
     const box = document.createElement('div');
     box.id = 'emptybox';
     box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#9fb3cd;font:14px/1.5 "Segoe UI",system-ui,sans-serif';
@@ -1847,9 +1901,10 @@
 })();
 </script>
 
+<script src="home.js"></script>
 <script>
 (function(){
-  var D = {"Open": ["Open", "खोलो"], "Pages": ["Pages", "पेज"], "Normal": ["Normal", "सामान्य"], "Dark": ["Dark", "गहरा"], "Sepia": ["Sepia", "सेपिया"], "Rotate": ["Rotate", "घुमाओ"], "Fit": ["Fit", "फिट"], "Reading": ["Reading", "पढ़ाई"], "Pencil": ["Pencil", "पेंसिल"], "Book view": ["Book view", "किताब"], "Bookmark": ["Bookmark", "बुकमार्क"], "Download": ["Download", "डाउनलोड"], "Print": ["Print", "प्रिंट"], "Notes": ["Notes", "नोट्स"], "Bookmarks": ["Bookmarks", "बुकमार्क"], "Highlights aur notes": ["Highlights and notes", "हाइलाइट और नोट्स"], "Save PDF": ["Save PDF", "PDF सेव करो"], "Save karo": ["Save", "सेव करो"], "Copy": ["Copy", "कॉपी"], "Eraser": ["Eraser", "रबर"], "Highlight:": ["Highlight:", "हाइलाइट:"], "Hatao": ["Remove", "हटाओ"], "Dobara": ["Retry", "दोबारा"], "Band": ["Close", "बंद"], "1 page": ["1 page", "1 पेज"], "2 page": ["2 page", "2 पेज"], "Dusri PDF": ["Second PDF", "दूसरी PDF"], "Dusri PDF chuno": ["Choose second PDF", "दूसरी PDF चुनो"], "Badlo": ["Change", "बदलो"], "Translate": ["Translate", "अनुवाद"], "Koi highlight nahi.": ["No highlights yet.", "अभी कोई हाइलाइट नहीं."], "PDF khul raha hai...": ["Opening PDF...", "PDF खुल रही है..."], "PDF kholo - Open dabao ya file yahan drag karo": ["Open a PDF - press Open or drag a file here", "PDF खोलो - Open दबाओ या फाइल यहाँ खींचो"], "Full screen se bahar (Esc)": ["Exit full screen (Esc)", "फुल स्क्रीन से बाहर (Esc)"], "Bhasha": ["Language", "भाषा"], "Notes panel": ["Notes panel", "नोट्स पैनल"], "PDF kholo (Ctrl+O)": ["Open PDF (Ctrl+O)", "PDF खोलो (Ctrl+O)"], "PDF me dhoondo": ["Search in PDF", "PDF में ढूंढो"], "Pichhla match": ["Previous match", "पिछला मैच"], "Agla match": ["Next match", "अगला मैच"], "Page thumbnails": ["Page thumbnails", "पेज थंबनेल"], "Page ka rang": ["Page colour", "पेज का रंग"], "Fit width": ["Fit width", "चौड़ाई में फिट"], "Reading mode": ["Reading mode", "पढ़ने का मोड"], "PDF download karo": ["Download PDF", "PDF डाउनलोड करो"], "PDF print karo": ["Print PDF", "PDF प्रिंट करो"], "Do PDF side by side": ["Two PDFs side by side", "दो PDF साथ-साथ"], "Full screen (Esc se wapas)": ["Full screen (Esc to exit)", "फुल स्क्रीन (Esc से वापस)"], "Chhota": ["Zoom out", "छोटा"], "Bada": ["Zoom in", "बड़ा"], "Panel band karo": ["Close panel", "पैनल बंद करो"], "Bookmark ke liye upar \"Bookmark\" dabo.": ["Press \"Bookmark\" above to bookmark.", "बुकमार्क के लिए ऊपर \"Bookmark\" दबाओ."], "Abhi koi highlight nahi. PDF me text select karke rang chuno.": ["No highlights yet. Select text in the PDF and pick a colour.", "अभी कोई हाइलाइट नहीं. PDF में टेक्स्ट सेलेक्ट करके रंग चुनो."], "Do PDF ek saath side by side dikhenge. Button dobara dabane par normal.": ["Both PDFs side by side. Press the button again for normal.", "दो PDF साथ-साथ दिखेंगी. बटन दोबारा दबाने पर सामान्य."], "Side by side band karo": ["Close side by side", "साइड बाय साइड बंद करो"], "Is highlight par note likho...": ["Write a note on this highlight...", "इस हाइलाइट पर नोट लिखो..."], "Poore PDF par marks ke saath notes PDF me save karo": ["Save notes with marks as PDF", "पूरी PDF पर मार्क्स के साथ नोट्स PDF में सेव करो"], "Poore PDF par marks ke saath print karo": ["Print with marks", "मार्क्स के साथ प्रिंट करो"], "Text copy karo": ["Copy text", "टेक्स्ट कॉपी करो"], "Book full screen": ["Book full screen", "किताब फुल स्क्रीन"], "PDF kholo": ["Open PDF", "PDF खोलो"]};
+  var D = {"Open": ["Open", "खोलो"], "Pages": ["Pages", "पेज"], "Normal": ["Normal", "सामान्य"], "Dark": ["Dark", "गहरा"], "Sepia": ["Sepia", "सेपिया"], "Rotate": ["Rotate", "घुमाओ"], "Fit": ["Fit", "फिट"], "Reading": ["Reading", "पढ़ाई"], "Pencil": ["Pencil", "पेंसिल"], "Book view": ["Book view", "किताब"], "Bookmark": ["Bookmark", "बुकमार्क"], "Download": ["Download", "डाउनलोड"], "Print": ["Print", "प्रिंट"], "Notes": ["Notes", "नोट्स"], "Bookmarks": ["Bookmarks", "बुकमार्क"], "Highlights aur notes": ["Highlights and notes", "हाइलाइट और नोट्स"], "Save PDF": ["Save PDF", "PDF सेव करो"], "Save karo": ["Save", "सेव करो"], "Copy": ["Copy", "कॉपी"], "Eraser": ["Eraser", "रबर"], "Highlight:": ["Highlight:", "हाइलाइट:"], "Hatao": ["Remove", "हटाओ"], "Dobara": ["Retry", "दोबारा"], "Band": ["Close", "बंद"], "1 page": ["1 page", "1 पेज"], "2 page": ["2 page", "2 पेज"], "Dusri PDF": ["Second PDF", "दूसरी PDF"], "Dusri PDF chuno": ["Choose second PDF", "दूसरी PDF चुनो"], "Badlo": ["Change", "बदलो"], "Translate": ["Translate", "अनुवाद"], "Koi highlight nahi.": ["No highlights yet.", "अभी कोई हाइलाइट नहीं."], "PDF khul raha hai...": ["Opening PDF...", "PDF खुल रही है..."], "PDF kholo - Open dabao ya file yahan drag karo": ["Open a PDF - press Open or drag a file here", "PDF खोलो - Open दबाओ या फाइल यहाँ खींचो"], "Full screen se bahar (Esc)": ["Exit full screen (Esc)", "फुल स्क्रीन से बाहर (Esc)"], "Bhasha": ["Language", "भाषा"], "Notes panel": ["Notes panel", "नोट्स पैनल"], "PDF kholo (Ctrl+O)": ["Open PDF (Ctrl+O)", "PDF खोलो (Ctrl+O)"], "PDF me dhoondo": ["Search in PDF", "PDF में ढूंढो"], "Pichhla match": ["Previous match", "पिछला मैच"], "Agla match": ["Next match", "अगला मैच"], "Page thumbnails": ["Page thumbnails", "पेज थंबनेल"], "Page ka rang": ["Page colour", "पेज का रंग"], "Fit width": ["Fit width", "चौड़ाई में फिट"], "Reading mode": ["Reading mode", "पढ़ने का मोड"], "PDF download karo": ["Download PDF", "PDF डाउनलोड करो"], "PDF print karo": ["Print PDF", "PDF प्रिंट करो"], "Do PDF side by side": ["Two PDFs side by side", "दो PDF साथ-साथ"], "Full screen (Esc se wapas)": ["Full screen (Esc to exit)", "फुल स्क्रीन (Esc से वापस)"], "Chhota": ["Zoom out", "छोटा"], "Bada": ["Zoom in", "बड़ा"], "Panel band karo": ["Close panel", "पैनल बंद करो"], "Bookmark ke liye upar \"Bookmark\" dabo.": ["Press \"Bookmark\" above to bookmark.", "बुकमार्क के लिए ऊपर \"Bookmark\" दबाओ."], "Abhi koi highlight nahi. PDF me text select karke rang chuno.": ["No highlights yet. Select text in the PDF and pick a colour.", "अभी कोई हाइलाइट नहीं. PDF में टेक्स्ट सेलेक्ट करके रंग चुनो."], "Do PDF ek saath side by side dikhenge. Button dobara dabane par normal.": ["Both PDFs side by side. Press the button again for normal.", "दो PDF साथ-साथ दिखेंगी. बटन दोबारा दबाने पर सामान्य."], "Side by side band karo": ["Close side by side", "साइड बाय साइड बंद करो"], "Is highlight par note likho...": ["Write a note on this highlight...", "इस हाइलाइट पर नोट लिखो..."], "Poore PDF par marks ke saath notes PDF me save karo": ["Save notes with marks as PDF", "पूरी PDF पर मार्क्स के साथ नोट्स PDF में सेव करो"], "Poore PDF par marks ke saath print karo": ["Print with marks", "मार्क्स के साथ प्रिंट करो"], "Text copy karo": ["Copy text", "टेक्स्ट कॉपी करो"], "Book full screen": ["Book full screen", "किताब फुल स्क्रीन"], "PDF kholo": ["Open PDF", "PDF खोलो"], "Home": ["Home", "होम"], "Recent": ["Recent", "हाल के"], "Favorite": ["Favorite", "पसंदीदा"], "Phone ki PDFs": ["PDFs on phone", "फोन की PDFs"], "Abhi koi PDF nahi": ["No PDFs yet", "अभी कोई PDF नहीं"], "Upar \"PDF kholo\" dabao - pehla PDF phone me aa jayega": ["Tap \"Open PDF\" above - your first PDF will show up here", "ऊपर \"PDF खोलो\" दबाओ - पहली PDF यहाँ आ जाएगी"]};
   var orig = new WeakMap();
   var cur = 'hing';
   function tr(s) { if (cur === 'hing' || !s) return s; var d = D[s.trim()]; if (!d) return s; return d[cur === 'en' ? 0 : 1]; }

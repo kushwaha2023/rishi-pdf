@@ -1,0 +1,254 @@
+/* RISHI PDF - Home screen (phone ki PDFs, Recent, Favorite) */
+(function () {
+  var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.matchMedia('(max-width: 760px)').matches;
+  if (!isMobile) return;
+  var homeEl = document.getElementById('home');
+  if (!homeEl) return;
+
+  var listEl = document.getElementById('homeList');
+  var emptyEl = document.getElementById('homeEmpty');
+  var tabsEl = document.getElementById('homeTabs');
+  var subEl = document.getElementById('homeSub');
+  var idx = { fav: [], recent: [] };
+  var items = [];      // app library (phone me import ki hui PDFs)
+  var dev = [];        // device storage se mili PDFs (agar access hai)
+  var tab = 'home';
+  var lang = 'hing';
+  var thumbs = {};
+  var jobs = [];
+  var active = 0;
+
+  function fmtSize(b) {
+    if (b === undefined || b === null) return '';
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return Math.round(b / 1024) + ' KB';
+    if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+    return (b / 1073741824).toFixed(2) + ' GB';
+  }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fmtDate(ms) {
+    if (!ms) return '';
+    var d = new Date(ms), n = new Date();
+    var one = 86400000;
+    var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var n0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    if (d0 === n0) return 'Aaj';
+    if (n0 - d0 === one) return 'Kal';
+    return d.getDate() + ' ' + MON[d.getMonth()] + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
+  }
+
+  function byName(name) {
+    for (var i = 0; i < items.length; i++) if (items[i].name === name) return items[i];
+    for (var j = 0; j < dev.length; j++) if (dev[j].name === name) return dev[j];
+    return null;
+  }
+  function isFav(name) { return (idx.fav || []).indexOf(name) >= 0; }
+
+  function saveIndex() { try { window.rishiPdf.settingsSet({ libIndex: idx }); } catch (_) {} }
+  function markRecent(name) {
+    idx.recent = (idx.recent || []).filter(function (r) { return r && r.name !== name; });
+    idx.recent.unshift({ name: name, ts: Date.now() });
+    idx.recent = idx.recent.slice(0, 80);
+    saveIndex();
+  }
+  function toggleFav(name) {
+    idx.fav = idx.fav || [];
+    var k = idx.fav.indexOf(name);
+    if (k >= 0) idx.fav.splice(k, 1); else idx.fav.push(name);
+    saveIndex();
+    paint();
+  }
+
+  // ---------- thumbnails ----------
+  function wantThumb(canvas, item) {
+    var c = thumbs[item.path];
+    if (c) { drawThumb(canvas, c); return; }
+    jobs.push({ canvas: canvas, item: item });
+    pump();
+  }
+  function pump() {
+    while (active < 2 && jobs.length) {
+      (function (job) {
+        active++;
+        renderThumb(job.item).then(function (img) {
+          if (img) { thumbs[job.item.path] = img; drawThumb(job.canvas, img); }
+        }).catch(function () { }).then(function () { active--; pump(); });
+      })(jobs.shift());
+    }
+  }
+  function drawThumb(canvas, img) {
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, H);
+    var s = Math.min(W / img.width, H / img.height);
+    var w = img.width * s, h = img.height * s;
+    ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  function renderThumb(item) {
+    return window.rishiPdf.bytes(item.path).then(function (r) {
+      if (!r || !r.ok) return null;
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+      return pdfjsLib.getDocument({ data: r.data, isEvalSupported: false }).promise.then(function (doc) {
+        return doc.getPage(1).then(function (page) {
+          var vp0 = page.getViewport({ scale: 1 });
+          var vp = page.getViewport({ scale: 240 / vp0.width });
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(vp.width));
+          cv.height = Math.max(1, Math.round(vp.height));
+          var cx = cv.getContext('2d');
+          cx.fillStyle = '#fff';
+          cx.fillRect(0, 0, cv.width, cv.height);
+          return page.render({ canvasContext: cx, viewport: vp }).promise.then(function () {
+            var img = new Image();
+            img.src = cv.toDataURL('image/jpeg', 0.72);
+            return new Promise(function (res) { img.onload = function () { res(img); }; img.onerror = function () { res(null); }; });
+          });
+        }).then(function (img) { try { doc.destroy(); } catch (_) {} return img; });
+      });
+    }).catch(function () { return null; });
+  }
+
+  // ---------- rows ----------
+  var STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8L12 3.6z"/></svg>';
+  var STAR_ON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8L12 3.6z"/></svg>';
+
+  function rowEl(item, ts) {
+    var row = document.createElement('div');
+    row.className = 'hrow';
+    var cv = document.createElement('canvas');
+    cv.className = 'hthumb';
+    cv.width = 104; cv.height = 140;
+    var meta = document.createElement('div');
+    meta.className = 'hmeta';
+    var nm = document.createElement('div');
+    nm.className = 'hname';
+    nm.textContent = item.name.replace(/\.pdf$/i, '');
+    var sb = document.createElement('div');
+    sb.className = 'hsub';
+    var bits = [];
+    if (item.size) bits.push(fmtSize(item.size));
+    var when = ts || item.mtime;
+    if (when) bits.push(fmtDate(when));
+    if (item.src === 'dev') bits.push('Phone');
+    sb.textContent = bits.join(' \u00b7 ');
+    meta.appendChild(nm);
+    meta.appendChild(sb);
+    var star = document.createElement('button');
+    star.className = 'hstar' + (isFav(item.name) ? ' on' : '');
+    star.innerHTML = isFav(item.name) ? STAR_ON : STAR;
+    star.onclick = function (e) { e.stopPropagation(); toggleFav(item.name); };
+    row.appendChild(cv);
+    row.appendChild(meta);
+    row.appendChild(star);
+    row.onclick = function () { openItem(item); };
+    wantThumb(cv, item);
+    return row;
+  }
+
+  function rowsFor() {
+    if (tab === 'recent') {
+      var out = [];
+      (idx.recent || []).forEach(function (r) {
+        if (!r || !r.name) return;
+        var it = byName(r.name);
+        if (it) out.push({ item: it, ts: r.ts });
+      });
+      return out;
+    }
+    if (tab === 'fav') {
+      var all = items.concat(dev);
+      var fav = [];
+      (idx.fav || []).forEach(function (n) {
+        var it = byName(n);
+        if (it) fav.push({ item: it });
+      });
+      return fav;
+    }
+    return items.map(function (i) { return { item: i }; });
+  }
+
+  function paint() {
+    jobs = [];
+    listEl.innerHTML = '';
+    var rows = rowsFor();
+    if (tab === 'home') {
+      rows.forEach(function (r) { listEl.appendChild(rowEl(r.item, r.ts)); });
+      if (dev.length) {
+        var hd = document.createElement('div');
+        hd.className = 'hsec';
+        hd.textContent = 'Phone ki PDFs';
+        listEl.appendChild(hd);
+        dev.forEach(function (d) { listEl.appendChild(rowEl({ name: d.name, path: d.path, size: d.size, mtime: d.mtime, src: 'dev' }, null)); });
+      }
+    } else {
+      rows.forEach(function (r) { listEl.appendChild(rowEl(r.item, r.ts)); });
+    }
+    var total = rows.length + (tab === 'home' ? dev.length : 0);
+    emptyEl.style.display = total ? 'none' : 'flex';
+    emptyEl.dataset.tab = tab;
+    Array.prototype.forEach.call(tabsEl.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === tab);
+    });
+    if (subEl) {
+      var n = items.length + dev.length;
+      subEl.textContent = n ? (n + (n === 1 ? ' PDF' : ' PDFs')) : '';
+    }
+    if (window.__rishiI18n) { try { window.__rishiI18n.apply(lang); } catch (_) {} }
+    pump();
+  }
+
+  // ---------- open / show ----------
+  function openItem(item) {
+    markRecent(item.name);
+    document.body.classList.add('has-doc');
+    homeEl.style.display = 'none';
+    if (window.__rishiLoadDoc) window.__rishiLoadDoc({ src: item.path, key: item.path, name: item.name });
+  }
+
+  function refresh() {
+    return window.rishiPdf.libraryList().then(function (r) {
+      items = (r && r.items) || [];
+      return window.rishiPdf.settings();
+    }).then(function (s) {
+      if (s && s.libIndex && typeof s.libIndex === 'object') {
+        idx = { fav: Array.isArray(s.libIndex.fav) ? s.libIndex.fav : [], recent: Array.isArray(s.libIndex.recent) ? s.libIndex.recent : [] };
+      }
+      if (s && s.lang) lang = s.lang;
+      paint();
+      return window.rishiPdf.deviceScan();
+    }).then(function (d) {
+      if (d && d.items && d.items.length) { dev = d.items; paint(); }
+    }).catch(function () { paint(); });
+  }
+
+  function show() {
+    document.body.classList.remove('has-doc');
+    homeEl.style.display = 'flex';
+    refresh();
+  }
+
+  function opened(name) {
+    markRecent(name);
+    document.body.classList.add('has-doc');
+    homeEl.style.display = 'none';
+  }
+
+  window.__rishiHome = { show: show, opened: opened, refresh: refresh };
+
+  // tabs
+  Array.prototype.forEach.call(tabsEl.querySelectorAll('button'), function (b) {
+    b.onclick = function () { tab = b.getAttribute('data-tab'); paint(); };
+  });
+  var openBtn = document.getElementById('homeOpen');
+  if (openBtn) openBtn.onclick = function () { window.rishiPdf.openMain().catch(function () {}); };
+  var backBtn = document.getElementById('mback');
+  if (backBtn) backBtn.onclick = function () { show(); };
+
+  // i18n ke liye: bhasha badalne par Home dobara paint
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'lang') { lang = e.target.value; paint(); }
+  });
+
+  if (window.__wantHome) show();
+})();
