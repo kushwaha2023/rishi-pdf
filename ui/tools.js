@@ -71,9 +71,11 @@
     { id: 'print', t: 'Print', s: 'Printer' }
   ];
 
+  var isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
   function grid(box) {
     var g = h('div', 'tsgrid');
     TOOLS.forEach(function (it) {
+      if (it.id === 'print' && !isMobileUA) return;
       var tile = h('button', 'tstile' + (it.soon ? ' soon' : ''));
       tile.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[it.id] + '</svg>';
       if (it.soon) tile.appendChild(h('i', 'soonbadge', 'jald'));

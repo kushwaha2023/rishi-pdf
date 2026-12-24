@@ -1,5 +1,5 @@
 {
-  "version": "2.0.4",
-  "notes": "Update button ab sirf release page kholta hai (installer khud download/run nahi hota).",
-  "url": "https://github.com/kushwaha2023/rishi-pdf/releases/download/v2.0.4/RISHI-PDF-Setup-2.0.4.exe"
+  "version": "2.0.5",
+  "notes": "Tools aa gaye - merge, split, compress, PDF se image, image se PDF, pages, sign, lock/unlock.",
+  "url": "https://github.com/kushwaha2023/rishi-pdf/releases/download/v2.0.5/RISHI-PDF-Setup-2.0.5.exe"
 }

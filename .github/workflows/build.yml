@@ -60,4 +60,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: src-tauri/target/release/bundle/nsis/*.exe
-          name: RISHI PDF 2.0.4 (WebView2)
+          name: RISHI PDF 2.0.5 (WebView2)
