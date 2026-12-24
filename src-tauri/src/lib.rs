@@ -745,6 +745,65 @@ fn export_bytes(app: AppHandle, name: String, kind: String, b64: String) -> Valu
     }
 }
 
+
+// ---------- Android print ----------
+#[tauri::command]
+async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
+    use base64::Engine;
+    let data = match base64::engine::general_purpose::STANDARD.decode(b64.as_bytes()) {
+        Ok(b) => b,
+        Err(e) => return json!({ "ok": false, "error": format!("{}", e) }),
+    };
+    let dir = data_dir(&app).join("print");
+    let _ = fs::create_dir_all(&dir);
+    let path = unique_in(&dir, &sanitize_pdf_name(&name));
+    if let Err(e) = fs::write(&path, &data) {
+        return json!({ "ok": false, "error": format!("{}", e) });
+    }
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::{JObject, JValue};
+        let p = path.to_string_lossy().to_string();
+        let job = name.clone();
+        return jni_call(move |env, act| {
+            let loader = env
+                .call_method(act, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+                .map_err(|e| format!("{}", e))?
+                .l()
+                .map_err(|e| format!("{}", e))?;
+            let cls_name: JObject = env
+                .new_string("in.rishi.pdf.PrintHelper")
+                .map_err(|e| format!("{}", e))?
+                .into();
+            let cls = env
+                .call_method(
+                    &loader,
+                    "loadClass",
+                    "(Ljava/lang/String;)Ljava/lang/Class;",
+                    &[JValue::Object(&cls_name)],
+                )
+                .map_err(|e| format!("class: {}", e))?
+                .l()
+                .map_err(|e| format!("class: {}", e))?;
+            let jpath: JObject = env.new_string(p).map_err(|e| format!("{}", e))?.into();
+            let jname: JObject = env.new_string(job).map_err(|e| format!("{}", e))?.into();
+            let cls = unsafe { jni::objects::JClass::from_raw(cls.into_raw()) };
+            env.call_static_method(
+                cls,
+                "printPdf",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)V",
+                &[JValue::Object(act), JValue::Object(&jpath), JValue::Object(&jname)],
+            )
+            .map_err(|e| format!("print: {}", e))?;
+            Ok(json!({ "ok": true }))
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        json!({ "ok": false, "error": "sirf phone par" })
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -774,7 +833,8 @@ pub fn run() {
             all_files_status,
             request_all_files,
             export_copy,
-            export_bytes
+            export_bytes,
+            print_bytes
         ])
         .run(tauri::generate_context!())
         .expect("RISHI PDF start nahi hua");

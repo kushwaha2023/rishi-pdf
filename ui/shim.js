@@ -166,6 +166,9 @@
     exportBytes: function (name, kind, b64) {
       return inv('export_bytes', { name: name, kind: kind, b64: b64 }).catch(function (e) { return { ok: false, error: String(e) }; });
     },
+    printPdf: function (name, b64) {
+      return inv('print_bytes', { name: name, b64: b64 }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
     appVersion: function () { return inv('app_version').catch(function () { return '2.0.0'; }); }
   };
 

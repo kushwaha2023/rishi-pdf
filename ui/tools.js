@@ -68,7 +68,7 @@
     { id: 'pages', t: 'Pages', s: 'Hatao / ghumao' },
     { id: 'sign', t: 'Sign', s: 'Signature' },
     { id: 'lock', t: 'Lock', s: 'Password' },
-    { id: 'print', t: 'Print', s: 'Jald aa raha hai', soon: true }
+    { id: 'print', t: 'Print', s: 'Printer' }
   ];
 
   function grid(box) {
@@ -94,7 +94,7 @@
     if (id === 'pages') return push('Pages', pagesScreen);
     if (id === 'sign') return push('Sign', signScreen);
     if (id === 'lock') return push('Lock', lockScreen);
-    if (id === 'print') return push('Print', notYet('Print', 'Phone par app ke andar print abhi nahi hai. PDF ko Documents me save karke kisi doosre app se print kar sakte hain - in-app print agle version me.'));
+    if (id === 'print') return push('Print', printScreen);
   }
 
   function notYet(title, msg) {
@@ -684,6 +684,32 @@
         go2.disabled = false;
       });
       box.appendChild(go2);
+    });
+  }
+
+
+  function printScreen(box) {
+    needDoc(box, function (info) {
+      box.appendChild(h('div', 'tshint', 'Phone ke print system se print hoga - Wi-Fi printer ya "Save as PDF" dono chalenge.'));
+      var pg = progress(box);
+      var go = mkBtn('Print karo', 'tsbtn pri', async function () {
+        go.disabled = true;
+        try {
+          pg('Print dialog khol raha hoon...');
+          var bytes = await docBytes();
+          var name = (info.name || 'PDF').replace(/\.pdf$/i, '');
+          var r = await window.rishiPdf.printPdf(name + '.pdf', b64(bytes));
+          pg('');
+          if (r && r.ok) toast('Print dialog khul gaya', 3200);
+          else toast('Print fail: ' + ((r && r.error) || 'unknown'), 4200);
+          back();
+        } catch (e) {
+          pg('');
+          toast('Print fail: ' + (e && e.message ? e.message : e), 4200);
+        }
+        go.disabled = false;
+      });
+      box.appendChild(go);
     });
   }
 
