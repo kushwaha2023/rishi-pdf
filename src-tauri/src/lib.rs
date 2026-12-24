@@ -504,7 +504,7 @@ fn scan_pdfs(root: &Path, depth: usize, out: &mut Vec<Value>, limit: usize) {
         if name.starts_with('.') {
             continue;
         }
-        if name == "Android" || name == "DCIM" || name == "Movies" || name == "Music" {
+        if name == "DCIM" || name == "Movies" || name == "Music" || name == "Notifications" || name == "Voice Notes" {
             continue;
         }
         let p = e.path();
@@ -529,11 +529,13 @@ async fn device_scan() -> Value {
         for root in [
             "/storage/emulated/0/Download",
             "/storage/emulated/0/Documents",
+            "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents",
+            "/storage/emulated/0/Android/media",
             "/storage/emulated/0",
         ] {
             if fs::read_dir(root).is_ok() {
                 readable = true;
-                scan_pdfs(Path::new(root), 5, &mut items, 400);
+                scan_pdfs(Path::new(root), 6, &mut items, 600);
             }
         }
         items.sort_by(|a, b| {
@@ -547,6 +549,118 @@ async fn device_scan() -> Value {
     #[cfg(not(target_os = "android"))]
     {
         json!({ "ok": true, "readable": false, "items": [] })
+    }
+}
+
+
+// ---------- Android: All-files access (phone ki saari PDFs) ----------
+#[cfg(target_os = "android")]
+fn jni_call<F>(f: F) -> Value
+where
+    F: FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> Result<Value, String>,
+{
+    use jni::objects::JObject;
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Value, String> {
+        let ctx = ndk_context::android_context();
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
+        let mut env = vm.attach_current_thread().map_err(|e| format!("attach: {}", e))?;
+        let act = unsafe { JObject::from_raw(ctx.context() as jni::sys::jobject) };
+        f(&mut env, &act)
+    }));
+    match r {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => json!({ "ok": false, "error": e }),
+        Err(_) => json!({ "ok": false, "error": "android bridge nahi mila" }),
+    }
+}
+
+#[tauri::command]
+async fn all_files_status() -> Value {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::JValue;
+        return jni_call(|env, _act| {
+            match env.call_static_method(
+                "android/os/Environment",
+                "isExternalStorageManager",
+                "()Z",
+                &[] as &[JValue],
+            ) {
+                Ok(v) => match v.z() {
+                    Ok(b) => Ok(json!({ "ok": true, "granted": b })),
+                    Err(e) => Ok(json!({ "ok": false, "error": format!("{}", e) })),
+                },
+                Err(e) => {
+                    let _ = env.exception_clear();
+                    Ok(json!({ "ok": false, "error": format!("{}", e) }))
+                }
+            }
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        json!({ "ok": true, "granted": false })
+    }
+}
+
+#[tauri::command]
+async fn request_all_files() -> Value {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::{JObject, JValue};
+        return jni_call(|env, act| {
+            let action: JObject = env
+                .new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")
+                .map_err(|e| format!("{}", e))?
+                .into();
+            let intent = env
+                .new_object(
+                    "android/content/Intent",
+                    "(Ljava/lang/String;)V",
+                    &[JValue::Object(&action)],
+                )
+                .map_err(|e| format!("{}", e))?;
+            env.call_method(
+                &intent,
+                "addFlags",
+                "(I)Landroid/content/Intent;",
+                &[JValue::Int(0x1000_0000u32 as i32)],
+            )
+            .map_err(|e| format!("{}", e))?;
+            let uri_s: JObject = env
+                .new_string("package:in.rishi.pdf")
+                .map_err(|e| format!("{}", e))?
+                .into();
+            let uri = env
+                .call_static_method(
+                    "android/net/Uri",
+                    "parse",
+                    "(Ljava/lang/String;)Landroid/net/Uri;",
+                    &[JValue::Object(&uri_s)],
+                )
+                .map_err(|e| format!("{}", e))?
+                .l()
+                .map_err(|e| format!("{}", e))?;
+            env.call_method(
+                &intent,
+                "setData",
+                "(Landroid/net/Uri;)Landroid/content/Intent;",
+                &[JValue::Object(&uri)],
+            )
+            .map_err(|e| format!("{}", e))?;
+            env.call_method(
+                act,
+                "startActivity",
+                "(Landroid/content/Intent;)V",
+                &[JValue::Object(&intent)],
+            )
+            .map_err(|e| format!("{}", e))?;
+            Ok(json!({ "ok": true }))
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        json!({ "ok": false, "error": "sirf phone par" })
     }
 }
 
@@ -575,7 +689,9 @@ pub fn run() {
             library_put_start,
             library_put_chunk,
             library_put_end,
-            device_scan
+            device_scan,
+            all_files_status,
+            request_all_files
         ])
         .run(tauri::generate_context!())
         .expect("RISHI PDF start nahi hua");

@@ -20,6 +20,10 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 urlencoding = "2"
 base64 = "0.22"
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.14"
 

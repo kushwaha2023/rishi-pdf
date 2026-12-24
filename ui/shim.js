@@ -154,6 +154,12 @@
     deviceScan: function () {
       return inv('device_scan').catch(function () { return { ok: false, items: [] }; });
     },
+    allFilesStatus: function () {
+      return inv('all_files_status').catch(function () { return { ok: false, granted: false }; });
+    },
+    requestAllFiles: function () {
+      return inv('request_all_files').catch(function (e) { return { ok: false, error: String(e) }; });
+    },
     appVersion: function () { return inv('app_version').catch(function () { return '2.0.0'; }); }
   };
 

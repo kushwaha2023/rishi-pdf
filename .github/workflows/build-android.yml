@@ -21,11 +21,11 @@ jobs:
           import json, re
           p = 'src-tauri/tauri.conf.json'
           d = json.load(open(p))
-          d['version'] = '2.1.1'
+          d['version'] = '2.1.2'
           open(p, 'w').write(json.dumps(d, indent=2) + "\n")
           c = 'src-tauri/Cargo.toml'
           t = open(c).read()
-          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.1"', t, count=1, flags=re.M)
+          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.2"', t, count=1, flags=re.M)
           open(c, 'w').write(t)
           print('android version ->', d['version'])
           PY
@@ -65,6 +65,20 @@ jobs:
       - name: Init android project
         run: cargo tauri android init --ci
 
+      - name: Manifest - All-files access permission
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'src-tauri/gen/android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          if 'MANAGE_EXTERNAL_STORAGE' not in s:
+              m = re.search(r'<manifest[^>]*>', s)
+              ins = '\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />'
+              s = s[:m.end()] + ins + s[m.end():]
+              open(p, 'w').write(s)
+          print('MANAGE_EXTERNAL_STORAGE' in open(p).read())
+          PY
+
       - name: Apply launcher icons
         run: |
           RES=src-tauri/gen/android/app/src/main/res
@@ -81,9 +95,9 @@ jobs:
           IN="$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)"
           echo "input: $IN"
           "$BT/zipalign" -f 4 "$IN" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks android-keystore/rishi-release.jks --ks-type JKS --ks-pass pass:rishipdf --ks-key-alias rishi --key-pass pass:rishipdf --out "$RUNNER_TEMP/RISHI-PDF-2.1.1.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/RISHI-PDF-2.1.1.apk" | grep -E "SHA-256|Signer" | head -4
-          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.1.apk"
+          "$BT/apksigner" sign --ks android-keystore/rishi-release.jks --ks-type JKS --ks-pass pass:rishipdf --ks-key-alias rishi --key-pass pass:rishipdf --out "$RUNNER_TEMP/RISHI-PDF-2.1.2.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/RISHI-PDF-2.1.2.apk" | grep -E "SHA-256|Signer" | head -4
+          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.2.apk"
 
       - name: Show apk
         run: find src-tauri/gen/android -name "*.apk" -exec ls -l {} \;
@@ -91,5 +105,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rishi-pdf-apk
-          path: ${{ runner.temp }}/RISHI-PDF-2.1.1.apk
+          path: ${{ runner.temp }}/RISHI-PDF-2.1.2.apk
           if-no-files-found: error

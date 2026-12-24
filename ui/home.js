@@ -15,6 +15,9 @@
   var tab = 'home';
   var lang = 'hing';
   var thumbs = {};
+  var needPerm = false;
+  var settingsObj = null;
+  var askedNow = false;
   var jobs = [];
   var active = 0;
 
@@ -168,9 +171,29 @@
     return items.map(function (i) { return { item: i }; });
   }
 
+  function permCard() {
+    var d = document.createElement('div');
+    d.className = 'hperm';
+    var tx = document.createElement('div');
+    tx.className = 'hptxt';
+    var b1 = document.createElement('b');
+    b1.textContent = 'Phone ki saari PDFs dikhane ke liye';
+    var b2 = document.createElement('span');
+    b2.textContent = 'Downloads, Documents, WhatsApp - sab yahan aa jayengi';
+    tx.appendChild(b1);
+    tx.appendChild(b2);
+    var btn = document.createElement('button');
+    btn.textContent = 'Access do';
+    btn.onclick = function () { window.rishiPdf.requestAllFiles(); };
+    d.appendChild(tx);
+    d.appendChild(btn);
+    return d;
+  }
+
   function paint() {
     jobs = [];
     listEl.innerHTML = '';
+    if (tab === 'home' && needPerm) listEl.appendChild(permCard());
     var rows = rowsFor();
     if (tab === 'home') {
       rows.forEach(function (r) { listEl.appendChild(rowEl(r.item, r.ts)); });
@@ -214,11 +237,21 @@
       if (s && s.libIndex && typeof s.libIndex === 'object') {
         idx = { fav: Array.isArray(s.libIndex.fav) ? s.libIndex.fav : [], recent: Array.isArray(s.libIndex.recent) ? s.libIndex.recent : [] };
       }
+      settingsObj = s || {};
       if (s && s.lang) lang = s.lang;
       paint();
       return window.rishiPdf.deviceScan();
     }).then(function (d) {
-      if (d && d.items && d.items.length) { dev = d.items; paint(); }
+      if (d && d.items && d.items.length) { dev = d.items; }
+      return window.rishiPdf.allFilesStatus();
+    }).then(function (st2) {
+      needPerm = !(st2 && st2.granted);
+      if (needPerm && settingsObj && !settingsObj.allFilesAsked && !askedNow) {
+        askedNow = true;
+        try { window.rishiPdf.settingsSet({ allFilesAsked: true }); } catch (_) { }
+        window.rishiPdf.requestAllFiles();
+      }
+      paint();
     }).catch(function () { paint(); });
   }
 
@@ -248,6 +281,10 @@
   // i18n ke liye: bhasha badalne par Home dobara paint
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'lang') { lang = e.target.value; paint(); }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && homeEl.style.display !== 'none') refresh();
   });
 
   if (window.__wantHome) show();
