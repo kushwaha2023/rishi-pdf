@@ -1,41 +1,52 @@
 # RISHI PDF
 
-RISHI PDF ek fast, offline Windows PDF reader hai. Ye browser wale RISHI app se alag, apna standalone app hai: sirf PDF padhne, mark karne aur note karne ke liye. Koi account nahi, koi login nahi, internet ke bina bhi poora kaam karta hai.
+Windows aur Android ke liye PDF reader. Padhne, mark karne aur note karne ke liye. Koi account nahi, koi login nahi.
 
-Download: [RISHI-PDF-Setup-1.0.0.exe](https://github.com/kushwaha2023/rishi-pdf/releases/latest)
+## Kaunsa version kya hai
+
+| Version | Platform | Engine | Status |
+| --- | --- | --- | --- |
+| **2.0.x** | Windows (x64) | Tauri + WebView2 | **Current** - chhota installer (~2.25 MB) |
+| **1.0.x** | Windows (x64) | Electron | Legacy - bada installer (~152 MB) |
+| **2.1.x** | Android (arm64) | Tauri + Android WebView | APK, sideload |
+
+Dono Windows lines alag hain. Naya install karne ke liye 2.0.x use karein.
 
 ## Kya kya kar sakta hai
 
-- **PDF kholna** - Open button ya Ctrl+O se koi bhi PDF file kholiye
-- **Last page yaad** - file band karke dobara kholiye, jahan chhoda tha wahin se khulega (page, zoom, rotation, bookmarks sab yaad rehta hai)
-- **Page navigation** - page number se jump, thumbnails panel, aage/peeche
-- **Search** - PDF ke andar text dhoondhiye, match highlight hote hain
-- **Rotate, Fit, Zoom** - page ghumaiye, screen me fit kariye, zoom in/out
-- **Reading mode** - sirf page, baaki UI hat jaata hai
-- **Book view** - do page saath, kitaab jaisa, beech me spine, page palatne ka animation
-- **Pencil (annotation)** - highlight, underline, pen se draw, eraser; annotations file ke saath save hote hain
-- **Notes** - har page par apne notes likhiye, notes ko alag PDF me export kariye
-- **Bookmarks** - page bookmark kariye, side panel se turant pahunchiye
-- **Split view** - do PDF saath-saath kholiye aur compare kariye
-- **Download / Save** - annotations ke saath save ya copy
-- **Print** - seedha printer par
-- **Fullscreen** - F11 se poora screen
-- **Teen bhasha** - Hinglish, Hindi, English (Rishi browser jaisa hi language system)
+- **PDF kholna** - Open button (Windows) ya file picker (Android)
+- **Last page yaad** - file band karke dobara kholiye, wahin se khulega (page, zoom, rotation, bookmarks)
+- **Book view** - do page saath, beech me spiral binding, page palatne ka animation
+- **Pencil / highlight** - highlight, underline, pen, eraser; annotations file ke saath save
+- **Notes** - har page par notes, notes ko PDF me export
+- **Bookmarks, search, thumbnails, zoom, rotate, fit**
+- **Reading mode, split view (do PDF saath), fullscreen**
+- **Page theme** - normal, dark, sepia
+- **Teen bhasha** - Hinglish, हिंदी, English
 
-## Install kaise karein
+Android par mobile UI: upar page counter pill aur menu, neeche View / Edit / Manage / Share / Tools bar.
 
-1. [Releases](https://github.com/kushwaha2023/rishi-pdf/releases/latest) page se `RISHI-PDF-Setup-1.0.0.exe` download kariye.
-2. File par double click kariye.
-3. Windows SmartScreen "Windows protected your PC" ka neela box dikha sakta hai - ye normal hai, kyunki app code-signed nahi hai. **More info** par click kariye, phir **Run anyway**.
-4. Installer apne aap purani copy dhoondh leta hai. Agar RISHI PDF pehle se chal raha hai to wo band karne ko poochega.
-5. Install ke baad desktop par RISHI PDF ka shortcut aa jaayega.
+## Offline kya hai, online kya
 
-App user folder me install hota hai (`%LOCALAPPDATA%\Programs\RISHI PDF`), admin rights ki zaroorat nahi.
+- **Offline**: PDF kholna, padhna, highlight/pencil/notes, bookmarks, search, export, save - sab phone/PC par hota hai, kuch bahar nahi jaata.
+- **Online (sirf jab aap dabayein)**:
+  - **Translate** - selected text Google Translate (gtx) ya MyMemory ko bheja jaata hai. Bina internet translate nahi chalega.
+  - **Update check** - app khulte hi `tauri-version.json` fetch hota hai (GitHub se). Ye sirf version number padhta hai.
 
-## Updates kaise aate hain
+## Install
 
-App khud check karta hai ki naya version aaya hai ya nahi. Naya version milne par neeche ek banner aata hai. Aap **Update karo** dabaiye tabhi download aur install hota hai - apne aap kuch install nahi hota. Update sirf badle hue hisse download karta hai, poori file dobara nahi (differential update).
+**Windows (2.0.x)**: [Releases](https://github.com/kushwaha2023/rishi-pdf/releases) se `RISHI-PDF-Setup-*.exe` download karein. Installer unsigned hai, isliye Windows SmartScreen ya antivirus warning de sakta hai - file sirf isi repo se lein aur apni zaroorat ke hisaab se aage badhein. WebView2 runtime na ho to installer khud le aata hai.
+
+**Android (2.1.x)**: [Releases](https://github.com/kushwaha2023/rishi-pdf/releases) se APK download karein, phone ki settings me "Unknown sources / Install unknown apps" allow karein, phir APK tap karke install karein. APK fixed key se signed hai (fingerprint README ke neeche), arm64 phones ke liye.
+
+## Update
+
+Windows app khulte hi naya version check karta hai. Naya version hone par upar patli bar dikhti hai. Abhi wahan se **release page** khulta hai - installer wahan se download karke chalana hota hai. App khud installer download karke nahi chalata.
+
+Android APK ke liye abhi in-app update nahi hai - naya APK Releases se download karein (signature same hone se seedha update ho jaata hai, uninstall ki zaroorat nahi).
 
 ## Developer
 
 **Ankush Kushwaha** - [@rishikesh_191](https://instagram.com/rishikesh_191)
+
+Android signing key SHA-256 fingerprint: `A9:04:12:D8:44:19:5B:FC:0E:3A:72:45:98:D8:57:27:1A:7A:FB:13:BB:AE:90:9D:EA:8A:BC:20:74:FE:23:23`

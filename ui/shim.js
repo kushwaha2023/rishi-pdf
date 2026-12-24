@@ -154,25 +154,17 @@
       }
       info = r;
       go.disabled = false;
-      go.textContent = 'Update karo';
+      go.textContent = 'Download page kholo';
       go.onclick = start;
       x.style.display = '';
-      show('Naya version v' + r.latest + ' available (abhi v' + r.current + ')');
+      show('Naya version v' + r.latest + ' available (abhi v' + r.current + ') - release page se installer download karein');
       return r;
     }
 
     async function start() {
-      if (!info || busy) return;
-      busy = true;
-      go.disabled = true;
-      x.style.display = 'none';
-      show('Download ho raha hai...');
-      var d = await inv('download_installer', { url: info.url, version: info.latest }).catch(function (e) { return { ok: false, error: String(e) }; });
-      if (!d || !d.ok) { fail(d); return; }
-      show('Install ho raha hai...');
-      var r = await inv('run_installer', { path: d.path }).catch(function (e) { return { ok: false, error: String(e) }; });
-      if (!r || !r.ok) { fail(r); return; }
-      show('Installer khul gaya - app band ho rahi hai');
+      if (!info) return;
+      show('Release page khul raha hai...');
+      await inv('open_url', { url: info.url }).catch(function () {});
     }
 
     if (window.__TAURI__ && window.__TAURI__.event) {
