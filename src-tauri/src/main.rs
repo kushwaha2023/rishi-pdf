@@ -37,6 +37,7 @@ fn read_bytes(path: String) -> Result<Vec<u8>, String> {
     fs::read(&path).map_err(|e| format!("{}", e))
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn pick_pdf() -> Value {
     match rfd::FileDialog::new()
@@ -52,6 +53,28 @@ fn pick_pdf() -> Value {
     }
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+fn pick_pdf() -> Value {
+    // Android par file picking webview ke <input type=file> se hoti hai
+    json!({ "ok": false, "unsupported": true })
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+fn save_bytes(app: AppHandle, name: String, bytes: Vec<u8>) -> Value {
+    let mut n = name.clone();
+    if !n.to_lowercase().ends_with(".pdf") { n.push_str(".pdf"); }
+    let dir = data_dir(&app).join("saved");
+    let _ = fs::create_dir_all(&dir);
+    let p = dir.join(&n);
+    match fs::write(&p, &bytes) {
+        Ok(_) => json!({ "ok": true, "path": p.to_string_lossy() }),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn save_bytes(name: String, bytes: Vec<u8>) -> Value {
     let mut n = name.clone();
@@ -71,6 +94,7 @@ fn save_bytes(name: String, bytes: Vec<u8>) -> Value {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn copy_pdf(src: String, name: String) -> Value {
     match fs::read(&src) {

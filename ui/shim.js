@@ -7,6 +7,32 @@
   }
   var enc = encodeURIComponent;
 
+
+  var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+  function openMainMobile() {
+    return new Promise(function (resolve) {
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'application/pdf,.pdf';
+      inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+      document.body.appendChild(inp);
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0];
+        if (!f) { if (inp.parentNode) inp.parentNode.removeChild(inp); resolve({ ok: false, cancel: true }); return; }
+        f.arrayBuffer().then(function (buf) {
+          var bytes = new Uint8Array(buf);
+          if (inp.parentNode) inp.parentNode.removeChild(inp);
+          var key = 'mem:' + f.name + ':' + bytes.length;
+          if (window.__rishiLoadDoc) {
+            window.__rishiLoadDoc({ src: key, key: key, name: f.name, data: bytes }).then(function () { resolve({ ok: true, name: f.name }); });
+          } else { resolve({ ok: false, error: 'viewer ready nahi' }); }
+        }).catch(function (e) { resolve({ ok: false, error: String(e) }); });
+      };
+      inp.click();
+    });
+  }
+
   function openMain() {
     return inv('pick_pdf').then(function (r) {
       if (r && r.ok && r.path) {
@@ -79,7 +105,7 @@
     stateGet: function (key) { return inv('state_get', { key: key }).catch(function () { return {}; }); },
     stateSet: function (key, val) { return inv('state_set', { key: key, val: val }).catch(function () { return false; }); },
     pickPdf: function () { return inv('pick_pdf').catch(function () { return { ok: false }; }); },
-    openMain: openMain,
+    openMain: isMobile ? openMainMobile : openMain,
     save: function (src, name) { return inv('copy_pdf', { src: src, name: name }).catch(function (e) { return { ok: false, error: String(e) }; }); },
     notesExport: function (html, name, kind) {
       if (kind === 'print') return Promise.resolve({ ok: false, error: 'print hata diya gaya hai' });

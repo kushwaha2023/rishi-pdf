@@ -193,6 +193,17 @@
                    border:1px solid var(--border); background:rgba(255,255,255,.05); color:var(--text); }
   #expbar button:hover { background:rgba(255,255,255,.12); }
   #top button, #top select { white-space:nowrap; flex:none; }
+  .pgbox.pen { touch-action: none; }
+  #pages.pen { touch-action: none; }
+  @media (max-width: 760px) {
+    #top { padding-right: 84px; overflow-x: auto; overflow-y: hidden; gap: 4px; }
+    #top button, #top select { font-size: 11px; padding: 0 6px; height: 26px; }
+    #fname { max-width: 84px; }
+    #q { width: 84px; min-width: 60px; }
+    #zval { font-size: 11px; }
+    #side { width: 46vw; min-width: 190px; }
+    #penbar { max-width: 94vw; }
+  }
   #updbar { display:none; align-items:center; gap:10px; padding:6px 12px; background:rgba(232,178,74,.14); border-bottom:1px solid rgba(232,178,74,.35); color:#f0cf90; font-size:12px; flex:none; }
   #updbar button { height:24px; padding:0 10px; border-radius:7px; border:1px solid rgba(232,178,74,.5); background:rgba(232,178,74,.18); color:#f6d9a2; font-size:11.5px; cursor:pointer; }
   #updbar button:disabled { opacity:.6; cursor:default; }
@@ -306,9 +317,9 @@
 (function () {
   const COLORS = { yellow: '#ffe066', green: '#7ee787', blue: '#7cc4ff', pink: '#ff9ecb' };
   const params = new URLSearchParams(location.search);
-  const SRC = params.get('file') || '';
+  let SRC = params.get('file') || '';
   const SRC2 = params.get('file2') || '';
-  const KEY = params.get('key') || SRC;
+  let KEY = params.get('key') || SRC;
 
   const pagesEl = document.getElementById('pages');
   const sideEl = document.getElementById('side');
@@ -1717,6 +1728,7 @@
   if (!SRC) {
     setStatus('');
     const box = document.createElement('div');
+    box.id = 'emptybox';
     box.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#9fb3cd;font:14px/1.5 "Segoe UI",system-ui,sans-serif';
     box.innerHTML = '<div style="font-size:19px;color:#eaf1fb;font-weight:600">RISHI PDF</div>' +
       '<div>PDF kholo - Open dabao ya file yahan drag karo</div>';
@@ -1726,22 +1738,14 @@
     b.onclick = () => window.rishiPdf.openMain().catch(() => {});
     box.appendChild(b);
     document.body.appendChild(box);
-    return;
   }
 
   // ---------- boot ----------
-  (async () => {
+  async function loadDoc(opts) {
     try {
-      if (!window.rishiPdf) { setStatus('PDF viewer load nahi hua'); return; }
-      const st = await window.rishiPdf.settings().catch(() => null);
-      if (st) {
-        opt.hl = st.pdfhl !== false;
-        opt.pen = st.pdfpen !== false;
-        opt.book = st.pdfbook !== false;
-      }
-      if (!opt.hl) sideEl.classList.add('hide');
-      if (!opt.pen) document.getElementById('pencilBtn').style.display = 'none';
-      if (!opt.book) document.getElementById('bookBtn').style.display = 'none';
+      opts = opts || {};
+      if (opts.src) SRC = opts.src;
+      if (opts.key) KEY = opts.key;
       const saved = await window.rishiPdf.stateGet(KEY).catch(() => null) || {};
       if (saved && typeof saved === 'object') {
         if (saved.page) curPage = saved.page;
@@ -1751,15 +1755,18 @@
         if (Array.isArray(saved.bookmarks)) bookmarks = saved.bookmarks.slice();
       }
       annots = (await window.rishiPdf.annotsGet(KEY).catch(() => [])) || [];
-      const r = await window.rishiPdf.bytes(SRC);
+      const r = opts.data ? { ok: true, data: opts.data } : await window.rishiPdf.bytes(SRC);
       if (!r || !r.ok) { setStatus('PDF khul nahi paya' + (r && r.error ? ': ' + r.error : '')); return; }
       const data = r.data instanceof Uint8Array ? r.data : new Uint8Array(r.data);
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+      const t0 = performance.now();
       pdf = await pdfjsLib.getDocument({ data: data, isEvalSupported: false }).promise;
-      let name = decodeURIComponent((SRC.split('/').pop() || 'PDF').split('?')[0]);
+      let name = opts.name || decodeURIComponent((SRC.split('/').pop() || 'PDF').split('?')[0]);
       try { name = decodeURIComponent(name); } catch (_) {}
       document.getElementById('fname').textContent = name;
       document.title = name;
+      const eb = document.getElementById('emptybox');
+      if (eb && eb.parentNode) eb.parentNode.removeChild(eb);
       await build();
       renderSide();
       buildThumbs();
@@ -1769,9 +1776,25 @@
         toggleSplit();
         loadSecond(SRC2, decodeURIComponent((SRC2.split('/').pop() || 'PDF').split('?')[0]));
       }
+      console.log('RISHI open ms=' + Math.round(performance.now() - t0));
     } catch (e) {
       setStatus('PDF khul nahi paya: ' + e.message);
     }
+  }
+  window.__rishiLoadDoc = loadDoc;
+
+  (async () => {
+    if (!window.rishiPdf) { setStatus('PDF viewer load nahi hua'); return; }
+    const st = await window.rishiPdf.settings().catch(() => null);
+    if (st) {
+      opt.hl = st.pdfhl !== false;
+      opt.pen = st.pdfpen !== false;
+      opt.book = st.pdfbook !== false;
+    }
+    if (!opt.hl) sideEl.classList.add('hide');
+    if (!opt.pen) document.getElementById('pencilBtn').style.display = 'none';
+    if (!opt.book) document.getElementById('bookBtn').style.display = 'none';
+    if (SRC) await loadDoc({ src: SRC, key: KEY });
   })();
 })();
 </script>
