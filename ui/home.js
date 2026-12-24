@@ -19,6 +19,7 @@
   var settingsObj = null;
   var askedNow = false;
   var jobs = [];
+  var pending = {};
   var active = 0;
 
   function fmtSize(b) {
@@ -66,6 +67,8 @@
   function wantThumb(canvas, item) {
     var c = thumbs[item.path];
     if (c) { drawThumb(canvas, c); return; }
+    if (pending[item.path]) { pending[item.path].push(canvas); return; }
+    pending[item.path] = [canvas];
     jobs.push({ canvas: canvas, item: item });
     pump();
   }
@@ -73,9 +76,21 @@
     while (active < 2 && jobs.length) {
       (function (job) {
         active++;
-        renderThumb(job.item).then(function (img) {
-          if (img) { thumbs[job.item.path] = img; drawThumb(job.canvas, img); }
-        }).catch(function () { }).then(function () { active--; pump(); });
+        var done = false;
+        var finish = function (img) {
+          if (done) return;
+          done = true;
+          if (img) thumbs[job.item.path] = img;
+          var waiters = pending[job.item.path] || [job.canvas];
+          delete pending[job.item.path];
+          for (var i = 0; i < waiters.length; i++) {
+            if (img && waiters[i] && waiters[i].isConnected !== false) drawThumb(waiters[i], img);
+          }
+          active--;
+          pump();
+        };
+        renderThumb(job.item).then(finish).catch(function () { finish(null); });
+        setTimeout(function () { if (!done) finish(null); }, 20000);
       })(jobs.shift());
     }
   }
@@ -190,10 +205,19 @@
     return d;
   }
 
+  function updatePermCard() {
+    var cur = listEl.querySelector('.hperm');
+    if (tab === 'home' && needPerm) {
+      if (!cur) listEl.insertBefore(permCard(), listEl.firstChild);
+    } else if (cur && cur.parentNode) {
+      cur.parentNode.removeChild(cur);
+    }
+  }
+
   function paint() {
+    pending = {};
     jobs = [];
     listEl.innerHTML = '';
-    if (tab === 'home' && needPerm) listEl.appendChild(permCard());
     var rows = rowsFor();
     if (tab === 'home') {
       rows.forEach(function (r) { listEl.appendChild(rowEl(r.item, r.ts)); });
@@ -217,6 +241,7 @@
       var n = items.length + dev.length;
       subEl.textContent = n ? (n + (n === 1 ? ' PDF' : ' PDFs')) : '';
     }
+    updatePermCard();
     if (window.__rishiI18n) { try { window.__rishiI18n.apply(lang); } catch (_) {} }
     pump();
   }
@@ -251,7 +276,7 @@
         try { window.rishiPdf.settingsSet({ allFilesAsked: true }); } catch (_) { }
         window.rishiPdf.requestAllFiles();
       }
-      paint();
+      updatePermCard();
     }).catch(function () { paint(); });
   }
 
