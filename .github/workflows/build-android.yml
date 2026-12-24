@@ -60,15 +60,14 @@ jobs:
       - name: Build APK
         run: cargo tauri android build --apk --target aarch64
 
-      - name: Sign APK (debug key)
+      - name: Sign APK (fixed keystore)
         run: |
           BT="$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)"
           IN="$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)"
           echo "input: $IN"
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/rishi.keystore" -storepass rishipdf -keypass rishipdf -alias rishi -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=RISHI PDF, O=RISHI, C=IN" >/dev/null 2>&1
           "$BT/zipalign" -f 4 "$IN" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/rishi.keystore" --ks-pass pass:rishipdf --key-pass pass:rishipdf --out "$RUNNER_TEMP/RISHI-PDF-2.1.0.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/RISHI-PDF-2.1.0.apk" | head -3
+          "$BT/apksigner" sign --ks android-keystore/rishi-release.jks --ks-type JKS --ks-pass pass:rishipdf --ks-key-alias rishi --key-pass pass:rishipdf --out "$RUNNER_TEMP/RISHI-PDF-2.1.0.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/RISHI-PDF-2.1.0.apk" | grep -E "SHA-256|Signer" | head -4
           ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.0.apk"
 
       - name: Show apk
