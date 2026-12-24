@@ -562,7 +562,7 @@ where
     use jni::objects::JObject;
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<Value, String> {
         let ctx = ndk_context::android_context();
-        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("vm: {}", e))?;
         let mut env = vm.attach_current_thread().map_err(|e| format!("attach: {}", e))?;
         let act = unsafe { JObject::from_raw(ctx.context() as jni::sys::jobject) };
         f(&mut env, &act)
