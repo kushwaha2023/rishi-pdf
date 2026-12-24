@@ -26,6 +26,11 @@ object PrintHelper {
 
     @JvmStatic
     fun printPdf(ctx: Context, path: String, jobName: String) {
+        val job = Runnable { doPrint(ctx, path, jobName) }
+        if (ctx is android.app.Activity) ctx.runOnUiThread(job) else job.run()
+    }
+
+    private fun doPrint(ctx: Context, path: String, jobName: String) {
         val file = File(path)
         if (!file.exists() || file.length() == 0L) return
 
