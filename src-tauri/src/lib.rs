@@ -93,6 +93,12 @@ fn save_bytes(name: String, bytes: Vec<u8>) -> Value {
     }
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+fn copy_pdf(_src: String, name: String) -> Value {
+    json!({ "ok": false, "error": "desktop only", "name": name })
+}
+
 #[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn copy_pdf(src: String, name: String) -> Value {
@@ -158,9 +164,16 @@ fn annots_set(app: AppHandle, key: String, list: Value) -> bool {
     write_json(&p, &cur)
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 fn fullscreen(window: WebviewWindow, on: bool) -> bool {
     window.set_fullscreen(on).is_ok()
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+fn fullscreen(_on: bool) -> bool {
+    false
 }
 
 #[tauri::command]
