@@ -5,3 +5,5 @@
 -keep class in.rishi.pdf.PrintHelper { *; }
 -keep class in.rishi.pdf.MainActivity { *; }
 -dontwarn in.rishi.pdf.**
+-keep class in.rishi.pdf.IntentInbox { public static *; }
+-keep class in.rishi.pdf.UriReader { public static *; }
