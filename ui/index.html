@@ -2249,6 +2249,41 @@
     }
   }
   window.__rishiLoadDoc = loadDoc;
+
+  // ---------- Open with / Share se aayi PDF kholo ----------
+  function checkIncomingIntent() {
+    try {
+      if (!window.rishiPdf || !window.rishiPdf.takeIntentUri) return;
+      window.rishiPdf.takeIntentUri().then(function (r) {
+        if (!r || !r.ok || !r.uri) return;
+        window.rishiPdf.readUri(r.uri).then(function (b) {
+          if (!b || !b.ok || !b.b64) {
+            if (window.__rishiErr) window.__rishiErr('shared PDF padhi nahi ja saki');
+            return;
+          }
+          var bin = atob(b.b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var nm = decodeURIComponent((r.uri.split('/').pop() || 'shared.pdf')).replace(/[?#].*$/, '');
+          if (!/\.pdf$/i.test(nm)) nm = 'shared-' + Date.now() + '.pdf';
+          var open = function (src, key, name) {
+            if (window.__rishiHome) window.__rishiHome.opened(name);
+            if (window.__rishiLoadDoc) window.__rishiLoadDoc({ src: src, key: key, name: name, data: bytes });
+          };
+          try {
+            window.rishiPdf.libraryPut(nm, bytes).then(function (p) {
+              if (p && p.ok && p.path) open(p.path, p.path, p.name || nm);
+              else open('mem:' + nm, 'mem:' + nm, nm);
+            }).catch(function () { open('mem:' + nm, 'mem:' + nm, nm); });
+          } catch (e) { open('mem:' + nm, 'mem:' + nm, nm); }
+        }).catch(function () { });
+      }).catch(function () { });
+    } catch (e) { }
+  }
+  setTimeout(checkIncomingIntent, 500);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) setTimeout(checkIncomingIntent, 300);
+  });
   window.__rishiDocInfo = function () {
     return { src: SRC, name: (document.getElementById('fname').textContent || 'PDF'), pages: pdf ? pdf.numPages : 0, page: curPage };
   };

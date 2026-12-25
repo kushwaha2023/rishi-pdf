@@ -815,6 +815,89 @@ async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
 
 // ---------- Android: status bar / nav bar ki height ----------
 // ---------- crash / error log ----------
+// ---------- Open with / Share se aayi PDF ----------
+#[tauri::command]
+async fn take_intent_uri() -> Value {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::{JObject, JValue, JString};
+        return jni_call(|env, act| {
+            let loader = env
+                .call_method(act, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+                .map_err(|e| format!("{}", e))?
+                .l()
+                .map_err(|e| format!("{}", e))?;
+            let cls_name: JObject = env.new_string("in.rishi.pdf.IntentInbox")
+                .map_err(|e| format!("{}", e))?
+                .into();
+            let cls = env
+                .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&cls_name)])
+                .map_err(|e| format!("class: {}", e))?
+                .l()
+                .map_err(|e| format!("class: {}", e))?;
+            let cls = unsafe { jni::objects::JClass::from_raw(cls.into_raw()) };
+            let out = env
+                .call_static_method(cls, "take", "()Ljava/lang/String;", &[])
+                .map_err(|e| format!("take: {}", e))?
+                .l()
+                .map_err(|e| format!("take: {}", e))?;
+            let js = JString::from(out);
+            let txt: String = env.get_string(&js).map_err(|e| format!("{}", e))?.into();
+            Ok(json!({ "ok": true, "uri": txt }))
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        json!({ "ok": false, "uri": "" })
+    }
+}
+
+#[tauri::command]
+async fn read_uri(uri: String) -> Value {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::{JObject, JValue, JString};
+        return jni_call(|env, act| {
+            let loader = env
+                .call_method(act, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+                .map_err(|e| format!("{}", e))?
+                .l()
+                .map_err(|e| format!("{}", e))?;
+            let cls_name: JObject = env.new_string("in.rishi.pdf.UriReader")
+                .map_err(|e| format!("{}", e))?
+                .into();
+            let cls = env
+                .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&cls_name)])
+                .map_err(|e| format!("class: {}", e))?
+                .l()
+                .map_err(|e| format!("class: {}", e))?;
+            let cls = unsafe { jni::objects::JClass::from_raw(cls.into_raw()) };
+            let jarg: JObject = env.new_string(&uri).map_err(|e| format!("{}", e))?.into();
+            let out = env
+                .call_static_method(
+                    cls,
+                    "readB64",
+                    "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(act), JValue::Object(&jarg)],
+                )
+                .map_err(|e| format!("read: {}", e))?
+                .l()
+                .map_err(|e| format!("read: {}", e))?;
+            let js = JString::from(out);
+            let txt: String = env.get_string(&js).map_err(|e| format!("{}", e))?.into();
+            if txt.is_empty() {
+                return Ok(json!({ "ok": false, "error": "file padhi nahi ja saki" }));
+            }
+            Ok(json!({ "ok": true, "b64": txt }))
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = uri;
+        json!({ "ok": false, "error": "sirf phone par" })
+    }
+}
+
 // ---------- file info / delete / rename ----------
 #[tauri::command]
 fn file_info(path: String) -> Value {
@@ -1000,6 +1083,8 @@ pub fn run() {
             export_bytes,
             print_bytes,
             app_exit,
+            take_intent_uri,
+            read_uri,
             file_info,
             delete_pdf,
             rename_pdf,
