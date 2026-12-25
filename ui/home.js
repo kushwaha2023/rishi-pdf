@@ -13,6 +13,10 @@
   var items = [];      // app library (phone me import ki hui PDFs)
   var dev = [];        // device storage se mili PDFs (agar access hai)
   var tab = 'home';
+  var sortMode = 'date';
+  var filterMode = 'all';
+  var selMode = false;
+  var sel = {};
   var lang = 'hing';
   var thumbs = {};
   var needPerm = false;
@@ -129,6 +133,74 @@
     }).catch(function () { return null; });
   }
 
+
+  // ---------- multi-select ----------
+  var selbar = null;
+  function selCount() { return Object.keys(sel).length; }
+  function setSel(on) {
+    selMode = !!on;
+    if (!selMode) sel = {};
+    document.body.classList.toggle('selecting', selMode);
+    if (pageElsRows()) { }
+    Array.prototype.forEach.call(document.querySelectorAll('#homeList .hrow'), function (r) {
+      r.classList.toggle('selon', !!(r.__path && sel[r.__path]));
+    });
+    updateSelBar();
+  }
+  function pageElsRows() { return document.querySelectorAll('#homeList .hrow'); }
+  function toggleSel(item, row) {
+    if (sel[item.path]) delete sel[item.path]; else sel[item.path] = item;
+    if (row) row.classList.toggle('selon', !!sel[item.path]);
+    if (!selCount()) { setSel(false); return; }
+    updateSelBar();
+  }
+  function updateSelBar() {
+    if (!selMode) {
+      if (selbar && selbar.parentNode) selbar.parentNode.removeChild(selbar);
+      selbar = null;
+      return;
+    }
+    if (!selbar) {
+      selbar = document.createElement('div');
+      selbar.id = 'selbar';
+      homeEl.insertBefore(selbar, listEl);
+    }
+    selbar.innerHTML = '';
+    var n = mEl('span', 'seln', selCount() + ' chuni');
+    selbar.appendChild(n);
+    var bDel = mEl('button', 'selb', 'Delete');
+    bDel.onclick = function () {
+      var arr = Object.keys(sel).map(function (k) { return sel[k]; });
+      if (!arr.length) return;
+      selbar.innerHTML = '';
+      selbar.appendChild(mEl('div', 'mlabel', arr.length + ' PDF delete karni hai? Phone ki files bhi jaayengi.'));
+      var yes = mEl('button', 'selb danger', 'Haan, delete karo');
+      yes.onclick = function () {
+        var done = 0, left = arr.length;
+        arr.forEach(function (it) {
+          window.rishiPdf.deletePdf(it.path).then(function (r) {
+            if (r && r.ok) done++;
+            if (--left === 0) { tst(done + ' delete ho gayi'); setSel(false); refresh(); }
+          });
+        });
+      };
+      selbar.appendChild(yes);
+      var no = mEl('button', 'selb', 'Cancel');
+      no.onclick = function () { updateSelBar(); };
+      selbar.appendChild(no);
+    };
+    selbar.appendChild(bDel);
+    var bFav = mEl('button', 'selb', 'Favourite');
+    bFav.onclick = function () {
+      Object.keys(sel).forEach(function (k) { if (!isFav(sel[k].name)) toggleFav(sel[k].name); });
+      tst('Favourite me daal diya'); setSel(false); refresh();
+    };
+    selbar.appendChild(bFav);
+    var bX = mEl('button', 'selb', 'Band karo');
+    bX.onclick = function () { setSel(false); };
+    selbar.appendChild(bX);
+  }
+
   // ---------- rows ----------
   var STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8L12 3.6z"/></svg>';
   var STAR_ON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.7l5.8-.8L12 3.6z"/></svg>';
@@ -166,7 +238,18 @@
     row.appendChild(meta);
     row.appendChild(star);
     row.appendChild(more);
-    row.onclick = function () { openItem(item); };
+    row.__path = item.path;
+    var pressTimer = null;
+    row.addEventListener('touchstart', function () {
+      if (selMode) return;
+      pressTimer = setTimeout(function () { setSel(true); toggleSel(item, row); }, 480);
+    }, { passive: true });
+    row.addEventListener('touchmove', function () { if (pressTimer) clearTimeout(pressTimer); }, { passive: true });
+    row.addEventListener('touchend', function () { if (pressTimer) clearTimeout(pressTimer); }, { passive: true });
+    row.onclick = function () {
+      if (selMode) { toggleSel(item, row); return; }
+      openItem(item);
+    };
     cv.__item = item;
     if (tio) tio.observe(cv); else wantThumb(cv, item);
     return row;
@@ -390,17 +473,38 @@
     }
   }
 
+  function sortItems(arr) {
+    var f = arr.slice();
+    if (sortMode === 'name') f.sort(function (a, b) { return (a.item.name || '').localeCompare(b.item.name || ''); });
+    else if (sortMode === 'size') f.sort(function (a, b) { return (b.item.size || 0) - (a.item.size || 0); });
+    else f.sort(function (a, b) { return (b.ts || b.item.mtime || 0) - (a.ts || a.item.mtime || 0); });
+    return f;
+  }
+  function passFilter(r) {
+    if (filterMode === 'app') return r.item.src !== 'dev';
+    if (filterMode === 'phone') return r.item.src === 'dev';
+    if (filterMode === 'fav') return isFav(r.item.name);
+    return true;
+  }
   function paint() {
     var list = [];
     var libCount = 0;
-    rowsFor().forEach(function (r) { list.push({ item: r.item, ts: r.ts }); libCount++; });
+    sortItems(rowsFor().filter(passFilter)).forEach(function (r) { list.push({ item: r.item, ts: r.ts }); libCount++; });
     var devCount = 0;
-    if (tab === 'home' && dev.length) {
-      list.push({ header: 'Phone ki PDFs (' + dev.length + ')' });
-      dev.forEach(function (d) {
-        list.push({ item: { name: d.name, path: d.path, size: d.size, mtime: d.mtime, src: 'dev' }, ts: null });
-        devCount++;
-      });
+    var devShown = dev.filter(function (d) {
+      if (filterMode === 'app') return false;
+      if (filterMode === 'fav') return isFav(d.name);
+      return true;
+    });
+    if (tab === 'home' && devShown.length) {
+      list.push({ header: 'Phone ki PDFs (' + devShown.length + ')' });
+      var devRows = devShown.map(function (d) { return { item: { name: d.name, path: d.path, size: d.size, mtime: d.mtime, src: 'dev' }, ts: null }; });
+      devRows = sortMode === 'name'
+        ? devRows.sort(function (a, b) { return (a.item.name || '').localeCompare(b.item.name || ''); })
+        : sortMode === 'size'
+          ? devRows.sort(function (a, b) { return (b.item.size || 0) - (a.item.size || 0); })
+          : devRows.sort(function (a, b) { return (b.item.mtime || 0) - (a.item.mtime || 0); });
+      devRows.forEach(function (r) { list.push(r); devCount++; });
     }
     resetList(list);
     var total = libCount + devCount;
@@ -468,6 +572,14 @@
     return row;
   }
   function menuScreen(box) {
+    box.appendChild(mEl('div', 'mlabel', 'Sort'));
+    box.appendChild(chipsRow([['date', 'Naya pehle'], ['name', 'Naam'], ['size', 'Size']], sortMode, function (v) {
+      sortMode = v; paint();
+    }));
+    box.appendChild(mEl('div', 'mlabel', 'Filter'));
+    box.appendChild(chipsRow([['all', 'Sab'], ['app', 'App ki'], ['phone', 'Phone ki'], ['fav', 'Favourite']], filterMode, function (v) {
+      filterMode = v; paint();
+    }));
     box.appendChild(mEl('div', 'mlabel', 'Page ka rang'));
     box.appendChild(chipsRow([['normal', 'Normal'], ['dark', 'Dark'], ['sepia', 'Sepia']],
       (settingsObj && settingsObj.theme) || (window.__rishiGetTheme ? window.__rishiGetTheme() : 'normal'), function (v) {
