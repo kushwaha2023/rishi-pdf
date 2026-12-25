@@ -96,7 +96,40 @@ jobs:
               s = s[:m.end()] + ins + s[m.end():]
               open(p, 'w').write(s)
           print('MANAGE_EXTERNAL_STORAGE' in open(p).read())
+          # Open with / Share: PDF ke liye intent filters
+          s = open(p).read()
+          if 'android.intent.action.VIEW' not in s:
+              i = s.find('android:name=".MainActivity"')
+              j = s.find('</activity>', i)
+              if i > 0 and j > i:
+                  lines = [
+                      '            <intent-filter>',
+                      '                <action android:name="android.intent.action.VIEW" />',
+                      '                <category android:name="android.intent.category.DEFAULT" />',
+                      '                <category android:name="android.intent.category.BROWSABLE" />',
+                      '                <data android:mimeType="application/pdf" />',
+                      '                <data android:scheme="content" />',
+                      '                <data android:scheme="file" />',
+                      '            </intent-filter>',
+                      '            <intent-filter>',
+                      '                <action android:name="android.intent.action.SEND" />',
+                      '                <category android:name="android.intent.category.DEFAULT" />',
+                      '                <data android:mimeType="application/pdf" />',
+                      '            </intent-filter>',
+                  ]
+                  filters = '\n'.join(lines) + '\n        '
+                  s = s[:j] + filters + s[j:]
+                  open(p, 'w').write(s)
+          print('VIEW filter:', 'android.intent.action.VIEW' in open(p).read())
           PY
+
+      - name: Diagnose MainActivity + manifest (log me print)
+        run: |
+          MAIN=$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt | head -1)
+          echo "=== $MAIN ==="
+          cat "$MAIN"
+          echo "=== manifest activity ==="
+          sed -n '/<activity/,/<\/activity>/p' src-tauri/gen/android/app/src/main/AndroidManifest.xml
 
       - name: Apply launcher icons
         run: |
