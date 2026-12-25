@@ -674,6 +674,13 @@
   }
 
   function refresh() {
+    // pichhli scan ki list turant dikhao (360 PDFs par bhi khaali screen na aaye)
+    if (!dev.length) {
+      try {
+        var cached = JSON.parse(localStorage.getItem('rishi.dev') || 'null');
+        if (cached && cached.items && cached.items.length) { dev = cached.items; paint(); }
+      } catch (e) { }
+    }
     return window.rishiPdf.libraryList().then(function (r) {
       items = (r && r.items) || [];
       return window.rishiPdf.settings();
@@ -686,7 +693,11 @@
       paint();
       return window.rishiPdf.deviceScan();
     }).then(function (d) {
-      if (d && d.items && d.items.length) { dev = d.items; paint(); }
+      if (d && d.items && d.items.length) {
+        dev = d.items;
+        try { localStorage.setItem('rishi.dev', JSON.stringify({ t: Date.now(), items: dev.slice(0, 800) })); } catch (e) { }
+        paint();
+      }
       return window.rishiPdf.allFilesStatus();
     }).then(function (st2) {
       needPerm = !(st2 && st2.granted);
