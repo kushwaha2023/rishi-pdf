@@ -815,6 +815,66 @@ async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
 
 // ---------- Android: status bar / nav bar ki height ----------
 // ---------- crash / error log ----------
+// ---------- file info / delete / rename ----------
+#[tauri::command]
+fn file_info(path: String) -> Value {
+    let p = Path::new(&path);
+    match fs::metadata(p) {
+        Ok(m) => {
+            let size = m.len();
+            let mtime = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let name = p.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+            json!({ "ok": true, "name": name, "size": size, "mtime": mtime, "path": path })
+        }
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn delete_pdf(path: String) -> Value {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return json!({ "ok": false, "error": "file mili nahi" });
+    }
+    match fs::remove_file(p) {
+        Ok(_) => json!({ "ok": true, "path": path }),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
+#[tauri::command]
+fn rename_pdf(path: String, name: String) -> Value {
+    let p = Path::new(&path);
+    let dir = match p.parent() {
+        Some(d) => d.to_path_buf(),
+        None => return json!({ "ok": false, "error": "path galat" }),
+    };
+    let mut clean: String = name
+        .chars()
+        .filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        .collect();
+    clean = clean.trim().to_string();
+    if clean.is_empty() {
+        return json!({ "ok": false, "error": "naam khaali" });
+    }
+    if !clean.to_lowercase().ends_with(".pdf") {
+        clean.push_str(".pdf");
+    }
+    let dest = dir.join(&clean);
+    if dest.exists() {
+        return json!({ "ok": false, "error": "is naam ki file pehle se hai" });
+    }
+    match fs::rename(p, &dest) {
+        Ok(_) => json!({ "ok": true, "path": dest.to_string_lossy().to_string(), "name": clean }),
+        Err(e) => json!({ "ok": false, "error": format!("{}", e) }),
+    }
+}
+
 // ---------- app band karna (Android back ke liye) ----------
 #[tauri::command]
 async fn app_exit() -> Value {
