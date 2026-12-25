@@ -123,6 +123,9 @@ jobs:
           print('VIEW filter:', 'android.intent.action.VIEW' in open(p).read())
           PY
 
+      - name: MainActivity - intent (Open with / Share) patch
+        run: python3 android-src/ci/patch_mainactivity.py
+
       - name: Diagnose MainActivity + manifest (log me print)
         run: |
           MAIN=$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt | head -1)
