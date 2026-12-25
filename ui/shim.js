@@ -172,6 +172,9 @@
     sharePdf: function (path) {
       return inv('share_pdf', { path: path }).catch(function (e) { return { ok: false, error: String(e) }; });
     },
+    importFolder: function (root) {
+      return inv('import_folder', { root: root }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
     takeIntentUri: function () {
       return inv('take_intent_uri').catch(function () { return { ok: false, uri: '' }; });
     },

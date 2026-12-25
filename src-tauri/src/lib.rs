@@ -815,6 +815,43 @@ async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
 
 // ---------- Android: status bar / nav bar ki height ----------
 // ---------- crash / error log ----------
+// ---------- folder se import (PDFs library me copy) ----------
+#[tauri::command]
+async fn import_folder(app: AppHandle, root: String) -> Value {
+    let dir = library_dir(&app);
+    let _ = fs::create_dir_all(&dir);
+    let mut found: Vec<Value> = Vec::new();
+    #[cfg(target_os = "android")]
+    {
+        scan_pdfs(Path::new(&root), 4, &mut found, 400);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = &root;
+    }
+    let mut copied = 0u32;
+    let mut failed = 0u32;
+    for it in &found {
+        let src = it.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        if src.is_empty() {
+            continue;
+        }
+        let name = Path::new(src)
+            .file_name()
+            .map(|x| x.to_string_lossy().to_string())
+            .unwrap_or_else(|| "pdf.pdf".to_string());
+        let dest = dir.join(&name);
+        if dest.exists() {
+            continue;
+        }
+        match fs::copy(src, &dest) {
+            Ok(_) => copied += 1,
+            Err(_) => failed += 1,
+        }
+    }
+    json!({ "ok": true, "found": found.len(), "copied": copied, "failed": failed })
+}
+
 // ---------- Share (doosre app me PDF bhejo) ----------
 #[tauri::command]
 async fn share_pdf(path: String) -> Value {
@@ -1128,6 +1165,7 @@ pub fn run() {
             export_bytes,
             print_bytes,
             app_exit,
+            import_folder,
             share_pdf,
             take_intent_uri,
             read_uri,

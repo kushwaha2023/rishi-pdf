@@ -587,6 +587,24 @@
     return row;
   }
   function menuScreen(box) {
+    box.appendChild(mEl('div', 'mlabel', 'Folder se import'));
+    var folders = [
+      ['/storage/emulated/0/Download', 'Download'],
+      ['/storage/emulated/0/Documents', 'Documents'],
+      ['/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents', 'WhatsApp']
+    ];
+    folders.forEach(function (f) {
+      var b = mEl('button', 'mbtn', f[1] + ' se PDFs laao');
+      b.onclick = function () {
+        tst('La rahe hain...');
+        window.rishiPdf.importFolder(f[0]).then(function (r) {
+          if (r && r.ok) { tst((r.copied || 0) + ' PDF aayi'); window.__rishiTools.close(); refresh(); }
+          else tst((r && r.error) || 'import nahi hua');
+        });
+      };
+      box.appendChild(b);
+    });
+
     box.appendChild(mEl('div', 'mlabel', 'Sort'));
     box.appendChild(chipsRow([['date', 'Naya pehle'], ['name', 'Naam'], ['size', 'Size']], sortMode, function (v) {
       sortMode = v; paint();
