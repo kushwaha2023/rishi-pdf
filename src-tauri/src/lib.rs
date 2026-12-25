@@ -883,10 +883,7 @@ async fn share_pdf(path: String) -> Value {
                     &[JValue::Object(act), JValue::Object(&jpath), JValue::Object(&jmime)],
                 )
                 .map_err(|e| format!("share: {}", e))?;
-            let ok: bool = match out {
-                jni::objects::JValue::Bool(b) => b != 0,
-                _ => false,
-            };
+            let ok: bool = out.z().unwrap_or(false);
             Ok(json!({ "ok": ok }))
         });
     }
