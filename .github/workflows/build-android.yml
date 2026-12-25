@@ -1,0 +1,117 @@
+name: build-android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - "ui/**"
+      - "android-src/**"
+      - ".github/workflows/build-android.yml"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Android version (2.1.x line)
+        run: |
+          python3 - <<'PY'
+          import json, re
+          p = 'src-tauri/tauri.conf.json'
+          d = json.load(open(p))
+          d['version'] = '2.1.6'
+          open(p, 'w').write(json.dumps(d, indent=2) + "\n")
+          c = 'src-tauri/Cargo.toml'
+          t = open(c).read()
+          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.6"', t, count=1, flags=re.M)
+          open(c, 'w').write(t)
+          print('android version ->', d['version'])
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK / NDK (runner preinstalled)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+          NDK="$(ls -d $ANDROID_HOME/ndk/* 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$NDK" ]; then
+            sdkmanager --install "ndk;27.0.12077973" 2>&1 | tail -3
+            NDK="$ANDROID_HOME/ndk/27.0.12077973"
+          fi
+          echo "NDK_HOME=$NDK" >> $GITHUB_ENV
+          echo "using NDK: $NDK"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: tauri-cli
+        run: cargo install tauri-cli --version "^2.0.0" --locked
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Init android project
+        run: cargo tauri android init --ci
+
+      - name: Kotlin helper (print)
+        run: |
+          MAIN=$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt | head -1)
+          DIR=$(dirname "$MAIN")
+          echo "kotlin dir: $DIR"
+          cp android-src/*.kt "$DIR"/
+          ls -l "$DIR"
+
+      - name: Manifest - All-files access permission
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'src-tauri/gen/android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          if 'MANAGE_EXTERNAL_STORAGE' not in s:
+              m = re.search(r'<manifest[^>]*>', s)
+              ins = '\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />'
+              s = s[:m.end()] + ins + s[m.end():]
+              open(p, 'w').write(s)
+          print('MANAGE_EXTERNAL_STORAGE' in open(p).read())
+          PY
+
+      - name: Apply launcher icons
+        run: |
+          RES=src-tauri/gen/android/app/src/main/res
+          for d in android-icons/mipmap-*; do n=$(basename "$d"); mkdir -p "$RES/$n"; cp -f "$d"/* "$RES/$n"/; done
+          mkdir -p "$RES/values"; cp -f android-icons/values/ic_launcher_background.xml "$RES/values"/
+          find "$RES" -name "ic_launcher*" | sort | head -30
+
+      - name: Build APK
+        run: cargo tauri android build --apk --target aarch64
+
+      - name: Unsigned APK ready (signing sandbox me hoti hai)
+        run: |
+          IN="$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)"
+          echo "unsigned: $IN"
+          cp "$IN" "$RUNNER_TEMP/RISHI-PDF-2.1.6-unsigned.apk"
+          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.6-unsigned.apk"
+
+      - name: Show apk
+        run: find src-tauri/gen/android -name "*.apk" -exec ls -l {} \;
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rishi-pdf-apk
+          path: ${{ runner.temp }}/RISHI-PDF-2.1.6-unsigned.apk
+          if-no-files-found: error
+
+# rebuild trigger

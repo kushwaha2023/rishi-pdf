@@ -1,0 +1,6 @@
+src-tauri/target/
+node_modules/
+android-keystore/
+*.p12
+*.jks
+*.keystore
