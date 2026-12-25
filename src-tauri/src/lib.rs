@@ -940,6 +940,9 @@ pub fn run() {
             export_bytes,
             print_bytes,
             app_exit,
+            file_info,
+            delete_pdf,
+            rename_pdf,
             log_error,
             screen_insets
         ])

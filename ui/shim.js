@@ -169,6 +169,15 @@
     screenInsets: function () {
       return inv('screen_insets').catch(function () { return { ok: false, top: 0, bottom: 0 }; });
     },
+    fileInfo: function (path) {
+      return inv('file_info', { path: path }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
+    deletePdf: function (path) {
+      return inv('delete_pdf', { path: path }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
+    renamePdf: function (path, name) {
+      return inv('rename_pdf', { path: path, name: name }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
     exitApp: function () {
       try { return inv('app_exit').catch(function () { return { ok: false }; }); }
       catch (e) { return Promise.resolve({ ok: false }); }

@@ -158,13 +158,125 @@
     star.className = 'hstar' + (isFav(item.name) ? ' on' : '');
     star.innerHTML = isFav(item.name) ? STAR_ON : STAR;
     star.onclick = function (e) { e.stopPropagation(); toggleFav(item.name); };
+    var more = document.createElement('button');
+    more.className = 'hmore';
+    more.innerHTML = '&#8942;';
+    more.onclick = function (e) { e.stopPropagation(); itemMenu(item); };
     row.appendChild(cv);
     row.appendChild(meta);
     row.appendChild(star);
+    row.appendChild(more);
     row.onclick = function () { openItem(item); };
     cv.__item = item;
     if (tio) tio.observe(cv); else wantThumb(cv, item);
     return row;
+  }
+
+
+  // ---------- row ka ⋮ menu: rename / info / delete ----------
+  function fmtBytes(n) {
+    if (!n) return '0 B';
+    var u = ['B', 'KB', 'MB', 'GB'], i = 0, v = n;
+    while (v >= 1024 && i < u.length - 1) { v = v / 1024; i++; }
+    return (i === 0 ? v : v.toFixed(1)) + ' ' + u[i];
+  }
+  function itemMenu(item) {
+    if (!window.__rishiTools || !window.__rishiTools.show) return;
+    window.__rishiTools.show('File', function (box) {
+      var t = mEl('div', 'mlabel', item.name);
+      box.appendChild(t);
+      var open = mEl('button', 'mbtn', 'Kholo');
+      open.onclick = function () { window.__rishiTools.close(); openItem(item); };
+      box.appendChild(open);
+
+      var fav = mEl('button', 'mbtn', isFav(item.name) ? 'Favourite se hatao' : 'Favourite me daalo');
+      fav.onclick = function () { toggleFav(item.name); window.__rishiTools.close(); refresh(); };
+      box.appendChild(fav);
+
+      var ren = mEl('button', 'mbtn', 'Naam badlo');
+      ren.onclick = function () {
+        var cur = item.name.replace(/\.pdf$/i, '');
+        var inp = mEl('input', 'minp');
+        inp.value = cur;
+        box.appendChild(inp);
+        inp.focus();
+        var go = mEl('button', 'mbtn', 'Naam save karo');
+        go.onclick = function () {
+          var nm = (inp.value || '').trim();
+          if (!nm) { tst('Naam khaali hai'); return; }
+          window.rishiPdf.renamePdf(item.path, nm).then(function (r) {
+            if (r && r.ok) { tst('Naam badal gaya'); window.__rishiTools.close(); refresh(); }
+            else tst((r && r.error) || 'naam nahi badla');
+          });
+        };
+        box.appendChild(go);
+        ren.style.display = 'none';
+      };
+      box.appendChild(ren);
+
+      var info = mEl('button', 'mbtn', 'Info');
+      info.onclick = function () {
+        window.rishiPdf.fileInfo(item.path).then(function (r) {
+          var lines = [
+            'Naam: ' + item.name,
+            'Size: ' + fmtBytes((r && r.size) || item.size || 0),
+            'Jagah: ' + (item.src === 'dev' ? 'Phone ki file' : 'App ke andar'),
+            'Path: ' + item.path
+          ];
+          tst(lines.join('\n'));
+        });
+      };
+      box.appendChild(info);
+
+      var del = mEl('button', 'mbtn danger', 'Delete');
+      del.onclick = function () {
+        box.innerHTML = '';
+        box.appendChild(mEl('div', 'mlabel', item.src === 'dev'
+          ? 'Phone se bhi delete karni hai?'
+          : 'App se delete karni hai?'));
+        if (item.src === 'dev') {
+          var b1 = mEl('button', 'mbtn danger', 'Haan — phone se bhi delete');
+          b1.onclick = function () {
+            window.rishiPdf.deletePdf(item.path).then(function (r) {
+              if (r && r.ok) { tst('Delete ho gayi'); window.__rishiTools.close(); refresh(); }
+              else tst((r && r.error) || 'delete nahi hui');
+            });
+          };
+          box.appendChild(b1);
+          var b2 = mEl('button', 'mbtn', 'Sirf app se hatao (file rahegi)');
+          b2.onclick = function () {
+            hideFromApp(item);
+            window.__rishiTools.close();
+            refresh();
+          };
+          box.appendChild(b2);
+        } else {
+          var b3 = mEl('button', 'mbtn danger', 'Haan, delete karo');
+          b3.onclick = function () {
+            window.rishiPdf.deletePdf(item.path).then(function (r) {
+              if (r && r.ok) { tst('Delete ho gayi'); window.__rishiTools.close(); refresh(); }
+              else tst((r && r.error) || 'delete nahi hui');
+            });
+          };
+          box.appendChild(b3);
+        }
+        var cancel = mEl('button', 'mbtn', 'Cancel');
+        cancel.onclick = function () { window.__rishiTools.close(); };
+        box.appendChild(cancel);
+      };
+      box.appendChild(del);
+    });
+  }
+
+  // sirf list se chhupao (file phone par rahegi)
+  function hideFromApp(item) {
+    try {
+      var k = 'rishi.hidden';
+      var arr = JSON.parse(localStorage.getItem(k) || '[]');
+      if (arr.indexOf(item.path) < 0) arr.push(item.path);
+      localStorage.setItem(k, JSON.stringify(arr));
+    } catch (e) { }
+    tst('App ki list se hata diya');
   }
 
   // ---------- list batching + lazy thumbnails ----------
