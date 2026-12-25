@@ -55,7 +55,8 @@
     if (tb) tb.addEventListener('click', function () { openGrid(); });
   })();
 
-  window.__rishiTools = { open: openGrid, close: closeSheet,
+  window.__rishiTools = {
+    isOpen: function () { return sheet && sheet.style.display === 'flex'; }, open: openGrid, close: closeSheet,
     show: function (title, render) { nav = [{ t: title, r: render }]; paint(); },
     push: function (title, render) { push(title, render); } };
 

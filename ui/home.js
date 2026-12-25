@@ -358,9 +358,11 @@
   function menuScreen(box) {
     box.appendChild(mEl('div', 'mlabel', 'Page ka rang'));
     box.appendChild(chipsRow([['normal', 'Normal'], ['dark', 'Dark'], ['sepia', 'Sepia']],
-      (settingsObj && settingsObj.theme) || 'normal', function (v) {
+      (settingsObj && settingsObj.theme) || (window.__rishiGetTheme ? window.__rishiGetTheme() : 'normal'), function (v) {
         settingsObj.theme = v;
         try { window.rishiPdf.settingsSet({ theme: v }); } catch (e) { }
+        // asli page par lagao (sirf setting save karke chhodna hi 2.1.7 ki galti thi)
+        try { if (window.__rishiSetTheme) window.__rishiSetTheme(v); } catch (e) { }
         tst('Page ka rang: ' + v);
       }));
 

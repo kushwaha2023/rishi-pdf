@@ -815,6 +815,20 @@ async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
 
 // ---------- Android: status bar / nav bar ki height ----------
 // ---------- crash / error log ----------
+// ---------- app band karna (Android back ke liye) ----------
+#[tauri::command]
+async fn app_exit() -> Value {
+    #[cfg(target_os = "android")]
+    {
+        let _ = jni_call(|env, act| {
+            env.call_method(act, "finish", "()V", &[] as &[jni::objects::JValue])
+                .map_err(|e| format!("finish: {}", e))?;
+            Ok(json!({ "ok": true }))
+        });
+    }
+    std::process::exit(0);
+}
+
 #[tauri::command]
 fn log_error(app: AppHandle, msg: String) -> Value {
     let ts = std::time::SystemTime::now()
@@ -925,6 +939,7 @@ pub fn run() {
             export_copy,
             export_bytes,
             print_bytes,
+            app_exit,
             log_error,
             screen_insets
         ])
