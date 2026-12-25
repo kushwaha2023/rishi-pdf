@@ -24,11 +24,11 @@ jobs:
           import json, re
           p = 'src-tauri/tauri.conf.json'
           d = json.load(open(p))
-          d['version'] = '2.1.6'
+          d['version'] = '2.1.7'
           open(p, 'w').write(json.dumps(d, indent=2) + "\n")
           c = 'src-tauri/Cargo.toml'
           t = open(c).read()
-          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.6"', t, count=1, flags=re.M)
+          t = re.sub(r'^version = "[^"]+"', 'version = "2.1.7"', t, count=1, flags=re.M)
           open(c, 'w').write(t)
           print('android version ->', d['version'])
           PY
@@ -76,6 +76,14 @@ jobs:
           cp android-src/*.kt "$DIR"/
           ls -l "$DIR"
 
+      - name: R8 keep rules (JNI se bulaye jaane wale Kotlin helpers)
+        run: |
+          P=src-tauri/gen/android/app/proguard-rules.pro
+          touch "$P"
+          cat android-src/proguard-rules.pro >> "$P"
+          echo "--- $P ---"
+          cat "$P"
+
       - name: Manifest - All-files access permission
         run: |
           python3 - <<'PY'
@@ -100,12 +108,37 @@ jobs:
       - name: Build APK
         run: cargo tauri android build --apk --target aarch64
 
+      - name: Verify Kotlin helpers release dex me hain (R8 ne na hata diye ho)
+        run: |
+          APK="$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -1)"
+          echo "apk: $APK"
+          DEXDUMP="$(ls $ANDROID_HOME/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$DEXDUMP" ]; then echo "dexdump nahi mila - dex check skip"; exit 0; fi
+          rm -rf /tmp/dx && mkdir -p /tmp/dx && unzip -o -q "$APK" 'classes*.dex' -d /tmp/dx
+          "$DEXDUMP" /tmp/dx/classes.dex > /tmp/dx.txt || true
+          python3 - <<'PY'
+          import sys
+          t = open('/tmp/dx.txt', encoding='utf-8', errors='ignore').read()
+          def block(cls):
+              i = t.find(cls)
+              return t[i:i+6000] if i >= 0 else ''
+          si = block("Lin/rishi/pdf/ScreenInsets;")
+          ph = block("Lin/rishi/pdf/PrintHelper;")
+          ok_insets = "name          : 'insets'" in si
+          ok_print = "name          : 'printPdf'" in ph or "name          : 'print'" in ph
+          print("ScreenInsets.insets present:", ok_insets)
+          print("PrintHelper methods present:", ok_print)
+          if not (ok_insets and ok_print):
+              print("R8 ne JNI methods hata diye - keep rules kaam nahi kiye")
+              sys.exit(1)
+          PY
+
       - name: Unsigned APK ready (signing sandbox me hoti hai)
         run: |
           IN="$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)"
           echo "unsigned: $IN"
-          cp "$IN" "$RUNNER_TEMP/RISHI-PDF-2.1.6-unsigned.apk"
-          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.6-unsigned.apk"
+          cp "$IN" "$RUNNER_TEMP/RISHI-PDF-2.1.7-unsigned.apk"
+          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.7-unsigned.apk"
 
       - name: Show apk
         run: find src-tauri/gen/android -name "*.apk" -exec ls -l {} \;
@@ -113,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rishi-pdf-apk
-          path: ${{ runner.temp }}/RISHI-PDF-2.1.6-unsigned.apk
+          path: ${{ runner.temp }}/RISHI-PDF-2.1.7-unsigned.apk
           if-no-files-found: error
 
 # rebuild trigger

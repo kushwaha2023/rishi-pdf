@@ -320,12 +320,18 @@
 
   // ---------- safe area (status bar / nav bar) ----------
   function applyInsets() {
-    window.rishiPdf.screenInsets().then(function (r) {
-      if (!r || !r.ok) return;
-      var top = Math.max(0, r.top || 0), bot = Math.max(0, r.bottom || 0);
-      if (top > 0) document.documentElement.style.setProperty('--sat', top + 'px');
-      if (bot > 0) document.documentElement.style.setProperty('--sab', bot + 'px');
-    }).catch(function () { });
+    // Ye call app ko kabhi na girade: bridge na ho, command fail ho, ya native
+    // side exception de - sab me insets 0 maan kar chalta rahe.
+    try {
+      var br = window.rishiPdf;
+      if (!br || typeof br.screenInsets !== 'function') return;
+      br.screenInsets().then(function (r) {
+        if (!r || !r.ok) return;
+        var top = Math.max(0, r.top || 0), bot = Math.max(0, r.bottom || 0);
+        if (top > 0) document.documentElement.style.setProperty('--sat', top + 'px');
+        if (bot > 0) document.documentElement.style.setProperty('--sab', bot + 'px');
+      }).catch(function () { });
+    } catch (e) { }
   }
 
   // ---------- menu ----------
@@ -468,7 +474,7 @@
     if (!document.hidden && homeEl.style.display !== 'none') refresh();
   });
 
-  applyInsets();
+  setTimeout(applyInsets, 60);
   window.addEventListener('resize', applyInsets);
   window.addEventListener('orientationchange', function () { setTimeout(applyInsets, 300); });
 

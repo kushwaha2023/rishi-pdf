@@ -169,6 +169,10 @@
     screenInsets: function () {
       return inv('screen_insets').catch(function () { return { ok: false, top: 0, bottom: 0 }; });
     },
+    logError: function (msg) {
+      try { return inv('log_error', { msg: String(msg) }).catch(function () { return { ok: false }; }); }
+      catch (e) { return Promise.resolve({ ok: false }); }
+    },
     printPdf: function (name, b64) {
       return inv('print_bytes', { name: name, b64: b64 }).catch(function (e) { return { ok: false, error: String(e) }; });
     },

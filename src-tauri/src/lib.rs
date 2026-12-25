@@ -565,7 +565,15 @@ where
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.map_err(|e| format!("vm: {}", e))?;
         let mut env = vm.attach_current_thread().map_err(|e| format!("attach: {}", e))?;
         let act = unsafe { JObject::from_raw(ctx.context() as jni::sys::jobject) };
-        f(&mut env, &act)
+        let out = f(&mut env, &act);
+        if out.is_err() {
+            // Java exception pending chhod diya to ART poora process abort kar deta hai
+            // (2.1.6 me yahi hua: NoSuchMethodError -> app band).
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
+        }
+        out
     }));
     match r {
         Ok(Ok(v)) => v,
@@ -806,6 +814,33 @@ async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
 
 
 // ---------- Android: status bar / nav bar ki height ----------
+// ---------- crash / error log ----------
+#[tauri::command]
+fn log_error(app: AppHandle, msg: String) -> Value {
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let line = format!("[{}] {}\n", ts, msg);
+    let mut targets = vec![data_dir(&app).join("crash.log")];
+    if cfg!(target_os = "android") {
+        targets.push(PathBuf::from("/storage/emulated/0/Documents/RISHI PDF/crash.log"));
+    }
+    let mut files: Vec<String> = Vec::new();
+    for t in targets {
+        if let Some(p) = t.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&t) {
+            use std::io::Write;
+            if f.write_all(line.as_bytes()).is_ok() {
+                files.push(t.to_string_lossy().to_string());
+            }
+        }
+    }
+    json!({ "ok": !files.is_empty(), "files": files })
+}
+
 #[tauri::command]
 async fn screen_insets() -> Value {
     #[cfg(target_os = "android")]
@@ -890,6 +925,7 @@ pub fn run() {
             export_copy,
             export_bytes,
             print_bytes,
+            log_error,
             screen_insets
         ])
         .run(tauri::generate_context!())
