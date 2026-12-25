@@ -10,6 +10,8 @@ on:
       - "android-src/**"
       - ".github/workflows/build-android.yml"
 
+# Signing note: CI sirf unsigned APK banata hai. Release APK naye key se
+# sandbox me sign hoti hai; keystore aur password repo me nahi rakhe jaate.
 jobs:
   apk:
     runs-on: ubuntu-latest
