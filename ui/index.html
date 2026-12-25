@@ -1506,7 +1506,11 @@
   pagesEl.addEventListener('touchstart', (e) => {
     if (mode !== 'page' || penOn) return;
     if (e.touches.length === 2) {
-      pinch = { d0: tdist(e.touches), s0: scale };
+      pinch = {
+        d0: tdist(e.touches), s0: scale,
+        cx: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        cy: (e.touches[0].clientY + e.touches[1].clientY) / 2
+      };
       if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
     }
   }, { passive: true });
@@ -1515,17 +1519,47 @@
     const k = tdist(e.touches) / pinch.d0;
     const z = Math.max(0.5, Math.min(4, pinch.s0 * k));
     // live feedback: CSS zoom (layout bhi badalta hai, isliye scroll theek rehta hai)
+    pinch.cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+    pinch.cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
     pagesEl.style.zoom = String(z / pinch.s0);
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
+  // zoom ko ungli wali jagah par hi rakho, aur naye scale par saaf render karo
+  function anchorPoint(cx, cy) {
+    const el = document.elementFromPoint(cx, cy);
+    const pg = el && el.closest ? el.closest('.pg') : null;
+    if (!pg) return null;
+    const r = pg.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { idx: pageEls.indexOf(pg), rx: (cx - r.left) / r.width, ry: (cy - r.top) / r.height };
+  }
+  function zoomTo(z, cx, cy) {
+    const a = anchorPoint(cx, cy);
+    scale = Math.max(0.5, Math.min(4, z));
+    state.fit = Math.abs(scale - 1) < 0.01;
+    saveState();
+    build();
+    if (!a || a.idx < 0) return;
+    // build ke baad wahi page wahi point screen par fix rakho
+    requestAnimationFrame(() => {
+      const pg = pageEls[a.idx];
+      if (!pg) return;
+      const r = pg.getBoundingClientRect();
+      const box = pagesEl.getBoundingClientRect();
+      const targetX = r.left - box.left + a.rx * r.width;
+      const targetY = r.top - box.top + a.ry * r.height;
+      pagesEl.scrollLeft += targetX - cx;
+      pagesEl.scrollTop += targetY - (cy - box.top);
+    });
+  }
   function endPinch() {
     if (!pinch) return;
     const live = parseFloat(pagesEl.style.zoom || '1') || 1;
     const z = Math.max(0.5, Math.min(4, pinch.s0 * live));
+    const cx = pinch.cx, cy = pinch.cy;
     pagesEl.style.zoom = '';
-    const moved = Math.abs(z - scale) > 0.02;
     pinch = null;
-    if (moved) { scale = z; state.fit = false; saveState(); build(); }
+    if (Math.abs(z - scale) > 0.02) zoomTo(z, cx, cy);
   }
   pagesEl.addEventListener('touchend', (e) => {
     if (pinch) { endPinch(); return; }
@@ -1534,10 +1568,8 @@
     const now = Date.now();
     if (now - lastTap < 320) {
       lastTap = 0;
-      scale = scale > 1.2 ? 1 : 2.2;
-      state.fit = scale === 1;
-      saveState();
-      build();
+      const t = (e.changedTouches && e.changedTouches[0]) || { clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 };
+      zoomTo(scale > 1.2 ? 1 : 2.2, t.clientX, t.clientY);
     } else {
       lastTap = now;
     }
