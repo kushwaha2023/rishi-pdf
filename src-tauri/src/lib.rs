@@ -815,6 +815,51 @@ async fn print_bytes(app: AppHandle, name: String, b64: String) -> Value {
 
 // ---------- Android: status bar / nav bar ki height ----------
 // ---------- crash / error log ----------
+// ---------- Share (doosre app me PDF bhejo) ----------
+#[tauri::command]
+async fn share_pdf(path: String) -> Value {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::{JObject, JValue};
+        return jni_call(|env, act| {
+            let loader = env
+                .call_method(act, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+                .map_err(|e| format!("{}", e))?
+                .l()
+                .map_err(|e| format!("{}", e))?;
+            let cls_name: JObject = env.new_string("in.rishi.pdf.ShareHelper")
+                .map_err(|e| format!("{}", e))?
+                .into();
+            let cls = env
+                .call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&cls_name)])
+                .map_err(|e| format!("class: {}", e))?
+                .l()
+                .map_err(|e| format!("class: {}", e))?;
+            let cls = unsafe { jni::objects::JClass::from_raw(cls.into_raw()) };
+            let jpath: JObject = env.new_string(&path).map_err(|e| format!("{}", e))?.into();
+            let jmime: JObject = env.new_string("application/pdf").map_err(|e| format!("{}", e))?.into();
+            let out = env
+                .call_static_method(
+                    cls,
+                    "share",
+                    "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+                    &[JValue::Object(act), JValue::Object(&jpath), JValue::Object(&jmime)],
+                )
+                .map_err(|e| format!("share: {}", e))?;
+            let ok: bool = match out {
+                jni::objects::JValue::Bool(b) => b != 0,
+                _ => false,
+            };
+            Ok(json!({ "ok": ok }))
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = path;
+        json!({ "ok": false, "error": "sirf phone par" })
+    }
+}
+
 // ---------- Open with / Share se aayi PDF ----------
 #[tauri::command]
 async fn take_intent_uri() -> Value {
@@ -1083,6 +1128,7 @@ pub fn run() {
             export_bytes,
             print_bytes,
             app_exit,
+            share_pdf,
             take_intent_uri,
             read_uri,
             file_info,

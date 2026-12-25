@@ -7,3 +7,4 @@
 -dontwarn in.rishi.pdf.**
 -keep class in.rishi.pdf.IntentInbox { public static *; }
 -keep class in.rishi.pdf.UriReader { public static *; }
+-keep class in.rishi.pdf.ShareHelper { public static *; }

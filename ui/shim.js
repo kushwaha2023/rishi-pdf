@@ -169,6 +169,9 @@
     screenInsets: function () {
       return inv('screen_insets').catch(function () { return { ok: false, top: 0, bottom: 0 }; });
     },
+    sharePdf: function (path) {
+      return inv('share_pdf', { path: path }).catch(function (e) { return { ok: false, error: String(e) }; });
+    },
     takeIntentUri: function () {
       return inv('take_intent_uri').catch(function () { return { ok: false, uri: '' }; });
     },

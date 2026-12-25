@@ -196,6 +196,13 @@
       tst('Favourite me daal diya'); setSel(false); refresh();
     };
     selbar.appendChild(bFav);
+    var bShare = mEl('button', 'selb', 'Share');
+    bShare.onclick = function () {
+      var arr = Object.keys(sel).map(function (k) { return sel[k]; });
+      arr.forEach(function (it) { window.rishiPdf.sharePdf(it.path); });
+      setSel(false);
+    };
+    selbar.appendChild(bShare);
     var bX = mEl('button', 'selb', 'Band karo');
     bX.onclick = function () { setSel(false); };
     selbar.appendChild(bX);
@@ -297,8 +304,16 @@
       };
       box.appendChild(ren);
 
-      var info = mEl('button', 'mbtn', 'Info');
-      info.onclick = function () {
+      var share = mEl('button', 'mbtn', 'Share');
+      share.onclick = function () {
+        window.rishiPdf.sharePdf(item.path).then(function (r) {
+          if (!r || !r.ok) tst('share nahi khul paya');
+          else window.__rishiTools.close();
+        });
+      };
+      box.appendChild(share);
+
+      var info = mEl('button', 'mbtn', 'Info');      info.onclick = function () {
         window.rishiPdf.fileInfo(item.path).then(function (r) {
           var lines = [
             'Naam: ' + item.name,

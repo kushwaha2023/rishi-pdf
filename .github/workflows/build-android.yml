@@ -126,6 +126,9 @@ jobs:
       - name: MainActivity - intent (Open with / Share) patch
         run: python3 android-src/ci/patch_mainactivity.py
 
+      - name: FileProvider (Share) manifest patch
+        run: python3 android-src/ci/patch_manifest_provider.py
+
       - name: Diagnose MainActivity + manifest (log me print)
         run: |
           MAIN=$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt | head -1)
