@@ -24,7 +24,7 @@ jobs:
           import json, re
           p = 'src-tauri/tauri.conf.json'
           d = json.load(open(p))
-          d['version'] = '2.1.8'
+          d['version'] = '2.2.0'
           open(p, 'w').write(json.dumps(d, indent=2) + "\n")
           c = 'src-tauri/Cargo.toml'
           t = open(c).read()
@@ -137,8 +137,8 @@ jobs:
         run: |
           IN="$(find src-tauri/gen/android/app/build/outputs/apk -name "*-unsigned.apk" | head -1)"
           echo "unsigned: $IN"
-          cp "$IN" "$RUNNER_TEMP/RISHI-PDF-2.1.8-unsigned.apk"
-          ls -l "$RUNNER_TEMP/RISHI-PDF-2.1.8-unsigned.apk"
+          cp "$IN" "$RUNNER_TEMP/RISHI-PDF-2.2.0-unsigned.apk"
+          ls -l "$RUNNER_TEMP/RISHI-PDF-2.2.0-unsigned.apk"
 
       - name: Show apk
         run: find src-tauri/gen/android -name "*.apk" -exec ls -l {} \;
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rishi-pdf-apk
-          path: ${{ runner.temp }}/RISHI-PDF-2.1.8-unsigned.apk
+          path: ${{ runner.temp }}/RISHI-PDF-2.2.0-unsigned.apk
           if-no-files-found: error
 
 # rebuild trigger

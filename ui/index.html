@@ -343,6 +343,9 @@
 #errbar b { color:#fff; }
 
   body.is-mobile #bookBtn, body.is-mobile #splitBtn { display:none !important; }
+
+  body.immersive #top, body.immersive #mobtop, body.immersive #mobbar, body.immersive #status { display:none !important; }
+  body.immersive #pages { padding-bottom: 12px; }
 </style>
 </head>
 <body>
@@ -535,6 +538,7 @@
 
   let pdf = null;
   let scale = 1;
+  let renderGen = 0, pageIO = null, visiblePages = {}, rendering = {}, pageSizes = [];
   let baseScale = 1;
   let annots = [];
   let bookmarks = [];
@@ -968,13 +972,72 @@
   }
 
   // ---------- page view ----------
-  function clearPages() { pagesEl.innerHTML = ''; pageEls = []; }
+  function clearPages() {
+    if (pageIO) { try { pageIO.disconnect(); } catch (_) { } pageIO = null; }
+    renderGen++;
+    pagesEl.innerHTML = '';
+    pageEls = [];
+    visiblePages = {};
+    rendering = {};
+  }
+
+  function boxSize(n) {
+    const sz = pageSizes[n - 1] || { w: 612, h: 792 };
+    const sc = baseScale * scale;
+    return { w: Math.max(40, Math.floor(sz.w * sc)), h: Math.max(40, Math.floor(sz.h * sc)), sc };
+  }
+
+  // sirf layout (placeholders) — render alag se, sirf jo dikh raha hai
+  function layoutPages() {
+    for (let n = 1; n <= pageEls.length; n++) {
+      const pg = pageEls[n - 1];
+      const box = pg.querySelector('.pgbox');
+      if (!box) continue;
+      const b = boxSize(n);
+      box.style.width = b.w + 'px';
+      box.style.height = b.h + 'px';
+      const tl = pg.querySelector('.tl');
+      if (tl) { tl.style.width = b.w + 'px'; tl.style.height = b.h + 'px'; }
+      const ink = pg.querySelector('canvas.inkdraw');
+      if (ink) { ink.style.width = b.w + 'px'; ink.style.height = b.h + 'px'; }
+      const cv = pg.querySelector('canvas.pgcanvas');
+      if (cv) { cv.style.width = b.w + 'px'; cv.style.height = b.h + 'px'; }
+    }
+  }
+
+  // zoom badla -> sirf dikhne wale page dobara render (debounced)
+  let relayoutTimer = null;
+  function relayout(force) {
+    if (relayoutTimer) clearTimeout(relayoutTimer);
+    relayoutTimer = setTimeout(() => {
+      relayoutTimer = null;
+      layoutPages();
+      const vis = Object.keys(visiblePages).map(Number);
+      if (!vis.length) vis.push(1);
+      vis.forEach((n) => { const cv = pageEls[n - 1] && pageEls[n - 1].querySelector('canvas.pgcanvas'); if (cv) cv.dataset.done = ''; });
+      vis.sort((a, b) => a - b).forEach((n) => renderPage(n));
+    }, force ? 0 : 170);
+  }
+
   async function build() {
+    const gen = ++renderGen;
     clearPages();
     const contW = Math.max(320, pagesEl.clientWidth - 56);
     const p1 = await pdf.getPage(1);
     const vp1 = p1.getViewport({ scale: 1, rotation: state.rotate || 0 });
     baseScale = Math.min(2.4, contW / vp1.width);
+    // page ke size ek baar naapo (render nahi) — 360 page bhi sasta hai
+    if (pageSizes.length !== pdf.numPages) {
+      pageSizes = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        try {
+          const p = await pdf.getPage(n);
+          const v = p.getViewport({ scale: 1, rotation: state.rotate || 0 });
+          pageSizes.push({ w: v.width, h: v.height });
+        } catch (_) { pageSizes.push({ w: 612, h: 792 }); }
+        if (gen !== renderGen) return;
+      }
+    }
     for (let n = 1; n <= pdf.numPages; n++) {
       const pg = document.createElement('div');
       pg.className = 'pg';
@@ -994,40 +1057,71 @@
       pagesEl.appendChild(pg);
       pageEls.push(pg);
     }
+    layoutPages();
     document.getElementById('pcount').textContent = pdf.numPages + ' page' + (pdf.numPages > 1 ? 's' : '');
     document.getElementById('zval').textContent = Math.round(scale * 100) + '%';
-    for (let n = 1; n <= pdf.numPages; n++) await renderPage(n);
+    // pehla page turant, baaki scroll par
+    try { await renderPage(1); } catch (_) { }
+    if (gen !== renderGen) return;
     setStatus('');
+    if (pageIO) { try { pageIO.disconnect(); } catch (_) { } }
+    pageIO = new IntersectionObserver((ents) => {
+      ents.forEach((en) => {
+        const n = Number(en.target.getAttribute('data-page'));
+        if (en.isIntersecting) { visiblePages[n] = 1; renderPage(n); }
+        else { delete visiblePages[n]; }
+      });
+    }, { root: pagesEl, rootMargin: '900px 0px' });
+    pageEls.forEach((pg) => pageIO.observe(pg));
     if (matches.length) redrawSearch();
   }
+
   async function renderPage(n) {
     const pg = pageEls[n - 1];
     if (!pg) return;
-    const page = await pdf.getPage(n);
-    const vp = page.getViewport({ scale: baseScale * scale, rotation: state.rotate || 0 });
+    const gen = renderGen;
     const box = pg.querySelector('.pgbox');
     const canvas = pg.querySelector('canvas.pgcanvas');
-    const tl = pg.querySelector('.tl');
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.floor(vp.width * dpr);
-    canvas.height = Math.floor(vp.height * dpr);
-    canvas.style.width = Math.floor(vp.width) + 'px';
-    canvas.style.height = Math.floor(vp.height) + 'px';
-    box.style.width = Math.floor(vp.width) + 'px';
-    box.style.height = Math.floor(vp.height) + 'px';
-    tl.style.width = vp.width + 'px';
-    tl.style.height = vp.height + 'px';
-    tl.style.setProperty('--scale-factor', String(vp.scale));
-    const ctx = canvas.getContext('2d');
-    ctx.save(); ctx.scale(dpr, dpr);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
-    ctx.restore();
-    tl.innerHTML = '';
+    if (!box || !canvas) return;
+    const b = boxSize(n);
+    const key = b.sc.toFixed(4) + ':' + (state.rotate || 0) + ':' + (state.theme || 'normal');
+    if (canvas.dataset.done === key) return;
+    // ek page par ek hi render; naya aaye to purana cancel
+    if (rendering[n]) { try { rendering[n].cancel(); } catch (_) { } rendering[n] = null; }
+    let page;
+    try { page = await pdf.getPage(n); } catch (_) { return; }
+    if (gen !== renderGen) return;
+    const vp = page.getViewport({ scale: b.sc, rotation: state.rotate || 0 });
+    // memory guard: canvas bahut bada na ho (isliye 3-4 baar zoom par crash nahi)
+    const MAXPX = 4200000;
+    let dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (vp.width * vp.height * dpr * dpr > MAXPX) {
+      dpr = Math.max(0.75, Math.sqrt(MAXPX / (vp.width * vp.height)));
+    }
+    const cw = Math.max(1, Math.floor(vp.width * dpr)), ch = Math.max(1, Math.floor(vp.height * dpr));
+    const task = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null });
+    rendering[n] = task;
     try {
-      const tc = await page.getTextContent();
-      const task = pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp, textDivs: [] });
-      if (task && task.promise) await task.promise;
-    } catch (e) { }
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      await task.promise;
+    } catch (e) {
+      // cancel/OOM -> purana frame jaisa hai waisa rehne do, app na gire
+      rendering[n] = null;
+      return;
+    }
+    if (gen !== renderGen) { rendering[n] = null; return; }
+    rendering[n] = null;
+    canvas.dataset.done = key;
+    const tl = pg.querySelector('.tl');
+    if (tl) {
+      tl.innerHTML = '';
+      tl.style.setProperty('--scale-factor', String(vp.scale));
+      try {
+        const tc = await page.getTextContent();
+        const t = pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp, textDivs: [] });
+        if (t && t.promise) await t.promise;
+      } catch (e) { }
+    }
     drawAnnots(pg, n);
     drawInk(pg, n);
   }
@@ -1538,7 +1632,7 @@
     scale = Math.max(0.5, Math.min(4, z));
     state.fit = Math.abs(scale - 1) < 0.01;
     saveState();
-    build();
+    relayout();
     if (!a || a.idx < 0) return;
     // build ke baad wahi page wahi point screen par fix rakho
     requestAnimationFrame(() => {
@@ -1574,6 +1668,25 @@
       lastTap = now;
     }
   }, { passive: true });
+
+  let tapStart = null;
+  pagesEl.addEventListener('touchstart', (e) => {
+    if (mode !== 'page' || penOn) { tapStart = null; return; }
+    if (e.touches.length === 1) tapStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    else tapStart = null;
+  }, { passive: true });
+  pagesEl.addEventListener('touchend', (e) => {
+    if (!tapStart || mode !== 'page' || penOn) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    const dt = Date.now() - tapStart.t;
+    const moved = t ? Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) : 999;
+    tapStart = null;
+    if (dt < 260 && moved < 12 && !pinch) {
+      // double tap zoom ho raha ho to immersive na chale
+      if (Date.now() - lastTap < 320) return;
+      toggleImmersive();
+    }
+  }, { passive: true });
   pagesEl.addEventListener('touchcancel', () => { if (pinch) endPinch(); }, { passive: true });
 
   // zoom ko state me yaad rakho (re-render par reset na ho)
@@ -1585,11 +1698,11 @@
 
   document.getElementById('zin').onclick = () => {
     if (mode === 'book') { bookZoom = Math.min(3, bookZoom + 0.15); document.getElementById('zval').textContent = Math.round(bookZoom * 100) + '%'; queueSpread(); return; }
-    scale = Math.min(3, scale + 0.15); if (mode === 'page') { state.fit = false; build(); }
+    scale = Math.min(3, scale + 0.15); if (mode === 'page') { state.fit = false; relayout(); }
   };
   document.getElementById('zout').onclick = () => {
     if (mode === 'book') { bookZoom = Math.max(0.6, bookZoom - 0.15); document.getElementById('zval').textContent = Math.round(bookZoom * 100) + '%'; queueSpread(); return; }
-    scale = Math.max(0.5, scale - 0.15); if (mode === 'page') { state.fit = false; build(); }
+    scale = Math.max(0.5, scale - 0.15); if (mode === 'page') { state.fit = false; relayout(); }
   };
   let spreadTimer = null;
   function queueSpread() {
@@ -1643,9 +1756,18 @@
     window.addEventListener('popstate', function () { window.__rishiBack(true); });
   })();
 
+
+  // ---------- immersive: ek tap se sirf PDF ----------
+  function toggleImmersive() {
+    document.body.classList.toggle('immersive');
+    setTimeout(() => { try { relayout(true); } catch (e) { } }, 60);
+  }
+  window.__rishiImmersive = toggleImmersive;
+
   document.getElementById('fitBtn').onclick = () => { scale = 1; state.fit = true; saveState(); if (mode === 'page') build(); };
   document.getElementById('rotBtn').onclick = () => {
     state.rotate = ((state.rotate || 0) + 90) % 360;
+    pageSizes = [];
     saveState();
     if (mode === 'page') build(); else if (mode === 'book') renderSpread();
   };
